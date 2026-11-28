@@ -205,3 +205,24 @@ test('after the fix rounds the task moves up one model before it goes to Claude,
   const ledger = fs.readFileSync(path.join(s.stateDir, 'ledger.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   assert.ok(ledger.some((l) => l.role === 'reviewer' && l.model === 'claude-opus-5-5-high'));
 });
+
+test('the result carries the task base for Gate 2 diffs, and a Claude fix is recorded as a fix', (t) => {
+  const { s, repo, files } = setup(); t.after(s.cleanup);
+  const head = git(repo, 'rev-parse', 'HEAD').stdout.trim();
+  const r = run(s, ['dispatch', ...files({ id: 't1', size: 'S' })]);
+  assert.equal(r.json.base, head);
+  fs.writeFileSync(path.join(s.home, 'notes.md'), 'x');
+  run(s, ['fix', '--id', 't1', '--notes', path.join(s.home, 'notes.md'), '--repo', repo]);
+  const ledger = fs.readFileSync(path.join(s.stateDir, 'ledger.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.equal(ledger.filter((l) => l.role === 'implementer').at(-1).phase, 'fix');
+});
+
+test('a dispatch that ran while another was running is marked as overlapping', (t) => {
+  const { s, files } = setup(); t.after(s.cleanup);
+  fs.mkdirSync(path.join(s.stateDir, 'running'), { recursive: true });
+  fs.writeFileSync(path.join(s.stateDir, 'running', 'other.json'), JSON.stringify({ pid: 1, start: new Date().toISOString() }));
+  run(s, ['dispatch', ...files({ id: 't1', size: 'S' })]);
+  const ledger = fs.readFileSync(path.join(s.stateDir, 'ledger.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.equal(ledger.find((l) => l.role === 'implementer').overlap, true);
+  assert.deepEqual(fs.readdirSync(path.join(s.stateDir, 'running')), ['other.json'], 'its own marker is removed');
+});
