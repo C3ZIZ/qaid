@@ -11,8 +11,8 @@ A phase's detailed plan is written when the phase before it is finished, not now
 | 1. Foundation and quota | **Done**: released 26.11.28 | Installable plugin, `qaid` CLI, quota in the status line, at session start and in `/qaid:usage`, `/qaid:doctor`, CLI install with consent, CI, and the release script (moved here from phase 5) | 5, 6, 10 (quota parts), 11, 12 | none | [phase 1](2026-11-28-qaid-phase-1-foundation-and-quota.md) |
 | 2. Skill sharing | **Done** | `qaid sync`, the global `skills.json`, duplicate cleanup with backup and undo, `/qaid:setup`, `/qaid:sync`, `/qaid:undo` | 7 | 3, 6 | [phase 2](2026-11-28-qaid-phase-2-skill-sharing.md) |
 | 3. Dispatch engine | **Done** | Model cache and retirement checks, router, worktrees, `qaid dispatch`, Gates 0 and 1, the ledger and estimates, `qaid preflight` and `qaid route` | 8, 9 (dispatch, gates 0–1, failures) | 1, 2, 4 | [phase 3](2026-11-28-qaid-phase-3-dispatch-engine.md) |
-| 4. Master workflow | **Next** | The `antigravity-driven-development` and `writing-antigravity-briefs` skills, Gate 2, fallback to Claude subagents, the routing table, ledger data in `/qaid:usage` | 9, 10 | none | written when phase 3 is merged |
-| 5. Hardening | Not started | Windows VM pass, `qaid doctor --contract`, CHANGELOG, the minors carried over below | 11, 12 | 5 | written when phase 4 is merged |
+| 4. Master workflow | **Done** | The `antigravity-driven-development` and `writing-antigravity-briefs` skills, Gate 2, fallback to Claude subagents, the routing table, ledger data in `/qaid:usage` | 9, 10 | none | [phase 4](2026-11-28-qaid-phase-4-master-workflow.md) |
+| 5. Hardening | Not started (to be agreed with the owner) | Windows VM pass, `qaid doctor --contract`, CHANGELOG, the minors carried over below | 11, 12 | 5 | written when phase 4 is merged |
 
 ## Carried over from phase 1
 

@@ -1,13 +1,13 @@
 ---
 name: antigravity-driven-development
-description: Use when executing an implementation plan or a batch of coding tasks in a session where the Qaid plugin is installed, so Antigravity models do the implementation while Claude leads and reviews
+description: Use when executing an implementation plan or a batch of coding tasks and the Qaid plugin is installed. Use it instead of subagent-driven-development or executing-plans
 ---
 
 # Antigravity-Driven Development
 
 You are the leader. Antigravity models implement each task through `qaid`. You route, brief, review and merge. **You never implement a plan task yourself**: every task goes to Antigravity, and when Antigravity cannot take it, to a Claude subagent.
 
-`Q` below means `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs"`. Keep every task, brief and notes file in your scratchpad, never in the repository.
+`Q` below means `node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs"`. Keep task, brief and notes files in your scratchpad, and pass their full paths. While tasks run, do not install, build or test in the main checkout: new files there fail the tasks' Gate 0.
 
 ## 1. Preflight
 
@@ -15,11 +15,11 @@ Run `$Q preflight`. If `ok` is false, tell the user each problem in one line. Th
 
 ## 2. Task files
 
-Write one task file per plan task, and `tasks.json` holding all of them as an array. Use exactly these fields and values:
+Write one task file per plan task, and `tasks.json` holding all of them as an array. Use exactly these fields:
 
 ```json
 {"id": "config-loader", "title": "Add config loader", "size": "S", "risk": "low", "kind": "feature",
- "checks": ["npm test"], "allow": ["src/config.js", "tests/config.test.js"]}
+ "checks": ["npm ci", "npm test"], "allow": ["src/config.js", "tests/config.test.js"]}
 ```
 
 | Field | Values |
@@ -28,51 +28,52 @@ Write one task file per plan task, and `tasks.json` holding all of them as an ar
 | `size` | `S`, `M` or `L` |
 | `risk` | `low`, `med` or `high` |
 | `kind` | `feature`, `tests`, `docs`, `mechanical`, `debug` or `refactor` |
-| `checks` | the exact commands from the plan; Gate 0 runs them in the worktree |
-| `allow` | globs of the files the task may change; Gate 0 rejects anything else |
+| `checks` | commands that pass in a fresh checkout, including setup such as `npm ci` |
+| `allow` | globs of the files the task may change |
+| `model` | optional: overrides the routed model. Tell the user why |
 
 ## 3. Routing table
 
-Run `$Q plan-table --tasks tasks.json` and show its output to the user in a code block. Then continue without waiting.
+Run `$Q plan-table --tasks <full path of tasks.json>` and show its output to the user in a code block. Then continue without waiting.
 
 ## 4. Briefs
 
-**REQUIRED SUB-SKILL:** use writing-antigravity-briefs for every brief and every set of fix notes.
+**REQUIRED SUB-SKILL:** use qaid:writing-antigravity-briefs for every brief and every set of fix notes.
 
 ## 5. Dispatch
 
-Run `$Q dispatch --task <task file> --brief <brief> --repo <repo>` as a background Bash command.
+Run `$Q dispatch --task <file> --brief <file> --repo <repo>` as a background Bash command.
 - Dispatch tasks whose `allow` lists do not overlap in parallel.
-- Dispatch a dependent task after the task it depends on is accepted and merged.
-- Wait for the completion notifications instead of polling.
+- Dispatch a dependent task only after its dependency is accepted and merged.
+- Wait for the notifications instead of polling.
 
 ## 6. Gate 2: your review of each result
 
-Read the JSON result. `gate0.checks` already holds the check output, and `review` holds the Antigravity reviewer's verdict.
+The result's `base` and `worktree` give you the diff: `git -C <worktree> diff <base>`. `gate0.checks` holds the check output, and `review` holds the Antigravity reviewer's verdict.
 
 | Result | What you do |
 | --- | --- |
-| `ready`, risk `low` | Read `review`, `notes`, `git -C <worktree> diff --stat <base>`, and the diff of the main files |
-| `ready`, risk `med` or `high`, or any `notes` or review issues | Read the full diff. For `high` risk, also dispatch a reviewer subagent with superpowers:requesting-code-review |
-| You find problems | Write the findings as fix notes and run `$Q fix --id <id> --notes <file> --repo <repo>`, then review the new result |
-| `needs-claude` | Read `notes` and `gate0.problems`. Send one more `fix`. If it still fails, hand the task to a Claude Sonnet subagent with the same brief, working in the task's worktree |
-| `fallback` | Hand the task to a Claude Sonnet subagent with the same brief (superpowers:subagent-driven-development). The result still names a `worktree` and `branch`: the subagent works there, and you review and `accept` the work as usual |
-| `failed` | Read `error`. Fix the task file or the repository state and dispatch again, or run `$Q discard` and fall back |
+| `ready`, risk `low`, no `notes` | Read `review`, `git -C <worktree> diff --stat <base>`, and the diff of the main files |
+| `ready`, risk `med` or `high`, or any `notes` or review issues | Read the full diff. For `high` risk, also run a reviewer subagent with superpowers:requesting-code-review, with BASE = `base` and HEAD = `git -C <worktree> rev-parse HEAD` |
+| You find problems | Write fix notes and run `$Q fix --id <id> --notes <file> --repo <repo>`, then review the new result. After two of your fix rounds, hand the task to a subagent as in the next row |
+| `needs-claude` or `fallback` | Give a Claude Sonnet subagent the brief, the result's `notes` and `gate0.problems`, and the result's `worktree`. When it finishes, run the task's `checks` in that worktree and compare `git -C <worktree> diff --stat <base>` with `allow` before accepting |
+| `failed` | Read `error`. Fix the task file or the repository state and dispatch again. Otherwise run `$Q discard` and do the task as a normal subagent-driven task on the plan's branch |
 
-## 7. Accept and merge
+## 7. Accept and merge, one task at a time
 
 1. Write a commit message in the repository's own convention (its CLAUDE.md or git guide). Run `$Q accept --id <id> --message <file> --repo <repo>`. Accept squashes everything in the worktree, committed or not, into one commit on `qaid/<id>`.
-2. Merge the `qaid/<id>` branches into the plan's branch in dependency order. After the last merge, run the full test suite.
+2. Merge `qaid/<id>` into the plan's branch right away, in dependency order. Resolve small conflicts yourself. For a large conflict, run `git merge --abort` and dispatch a new task, with a new id and the conflict described in its brief.
+3. After the last merge, run the full test suite. Then review the whole change against the plan, using superpowers:requesting-code-review.
 
 ## 8. Summary
 
-For each task, report the model, review rounds, how deeply you reviewed it, and any fallback. Add `$Q usage`.
+For each task, report the model, review rounds, how deeply you reviewed it, any fallback, and the quota spent: the result's `quota.before` against `quota.after`. Add `$Q usage`.
 
 ## Red flags
 
 | Thought | Do this instead |
 | --- | --- |
-| "This task is small, I'll just do it myself" | Dispatch it. A `mechanical` task on Hydrogen costs well under 1% of the 5-hour quota |
+| "This task is small, I'll do it myself" | Dispatch it. `$Q usage` shows how little Hydrogen spends on mechanical tasks |
 | "I'll fix this one line in the worktree myself" | Send it with `$Q fix`. Your edits cost Claude tokens and skip the gates |
-| "I'll re-run the tests for every task" | Gate 0's output is the evidence. Re-run the tests only after merging, or for `high` risk |
+| "I'll re-run the tests for every task" | For Antigravity results, Gate 0's output is the evidence. Run the checks yourself only for subagent work, for `high` risk, and after merging |
 | "Time is short, I'll skip the review" | Every task gets Gate 2. Risk sets how deep you go, never whether you look |

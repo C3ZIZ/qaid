@@ -11,8 +11,8 @@ Qaid is a Claude Code plugin. It lets Claude Opus act as the leader of your Anti
 | 1. Foundation and quota | Quota in the status line, at session start and in `/qaid:usage`; `/qaid:doctor` | **Released** |
 | 2. Skill sharing | Antigravity reads Claude's installed skills in place, without copies | **Released** |
 | 3. Dispatch engine | `qaid dispatch`: send a task to the right Antigravity model, with checks and an Antigravity review | **Released** |
-| 4. Master workflow | Claude plans, routes every task, reviews, and falls back to Claude subagents when quota runs out | Next |
-| 5. Hardening | Windows pass, update checks, the remaining fixes | Planned |
+| 4. Master workflow | Claude plans, routes every task, reviews, and falls back to Claude subagents when quota runs out | **Released** |
+| 5. Hardening | Windows pass, update checks, the remaining fixes | Next (to be agreed) |
 
 Details are in [the roadmap](docs/superpowers/plans/2026-11-28-qaid-roadmap.md).
 
@@ -20,7 +20,15 @@ Details are in [the roadmap](docs/superpowers/plans/2026-11-28-qaid-roadmap.md).
 
 - **Quota at a glance**: the five-hour and weekly limits for each Antigravity model group, shown in the status line, when a session starts, and in `/qaid:usage`. Reading it costs no tokens.
 - **Skill sharing**: Antigravity reads every skill you install in Claude Code, from Claude's own folders, with no copies. `/qaid:setup` turns it on, after asking, backs up the old copies Antigravity made and turns them off, then checks what Antigravity sees. `/qaid:undo` reverses it. New and updated Claude plugins are picked up at the start of every session.
-- **Task dispatch** (used by Claude; the skills in phase 4 drive it for you):
+- **Claude leads, Antigravity implements:** ask Claude to execute a plan. The `antigravity-driven-development` skill:
+  - writes a task file and brief for each task;
+  - shows a routing table with each task's model, estimated cost and the quota left after the run;
+  - dispatches independent tasks in parallel;
+  - reviews every result itself, more deeply for riskier tasks;
+  - sends fixes back, hands tasks to Claude subagents when quota runs out, and merges.
+
+  `/qaid:usage` also shows recent tasks, the typical cost per model and first-pass review rates.
+- **Task dispatch** (used by Claude through the skill):
   - `qaid dispatch --task task.json --brief brief.md` picks the model for the task's size and risk, keeps within your quota reserves, and runs it in its own git worktree under `~/.qaid/worktrees`.
   - It runs your project's checks, then an Antigravity review, and allows up to two fix rounds. It moves to another model when quota runs out, and tells Claude to use its own subagent when nothing is left.
   - `qaid fix`, `qaid accept` and `qaid discard` finish a task after Claude's review. `accept` leaves one clean commit on the branch `qaid/<task>`.

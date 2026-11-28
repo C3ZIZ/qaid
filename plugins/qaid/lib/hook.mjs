@@ -24,7 +24,7 @@ export async function sessionStart({ env = process.env, now = Date.now } = {}) {
     }
     const soon = retiringSoon(loadRouting(env), now());
     const notice = sessionNotice(cache, now()).line;
-    const line = soon.length ? `${notice} · Retiring soon: ${soon.map((r) => `${r.id} retires on ${r.date}`).join(', ')}` : notice;
+    const line = soon.length ? `${notice} · Retiring soon: ${soon.map((r) => `${r.id} ${r.past ? 'retired' : 'retires'} on ${r.date}`).join(', ')}` : notice;
     return {
       systemMessage: line,
       hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `Qaid: ${line}` },

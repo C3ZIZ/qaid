@@ -138,6 +138,7 @@ export const COMMANDS = {
 
   async 'plan-table'({ argv, flags, env }) {
     const tasks = JSON.parse(fs.readFileSync(option(argv, '--tasks'), 'utf8'));
+    if (!Array.isArray(tasks) || tasks.some((x) => typeof x?.id !== 'string')) throw new Error('the tasks file must hold an array of tasks, each with an id');
     const dir = stateDir(env);
     const quota = loadQuota(dir);
     const models = await currentModels({ agy: resolveAgy({ env, config: loadConfig(env) }), env, dir });

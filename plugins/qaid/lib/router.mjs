@@ -69,5 +69,5 @@ export function retiringSoon(routing, now = Date.now(), days = 7) {
   return Object.entries(routing.retires ?? {})
     .map(([id, date]) => ({ id, date, at: Date.parse(date) }))
     .filter((r) => Number.isFinite(r.at) && r.at >= now - 86_400_000 && r.at - now <= days * 86_400_000)
-    .map(({ id, date }) => ({ id, date }));
+    .map(({ id, date, at }) => ({ id, date, past: at < now }));
 }

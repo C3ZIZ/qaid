@@ -12,7 +12,7 @@ import { gate0 } from './gates.mjs';
 import { review } from './review.mjs';
 import { runAgent, schemaPath } from './agent.mjs';
 import { installGuard } from './guard.mjs';
-import { appendLedger } from './ledger.mjs';
+import { appendLedger, startRun, endRun } from './ledger.mjs';
 import { loadSyncState } from './agy-config.mjs';
 
 const MAX_FIX_ROUNDS = 2;
@@ -44,6 +44,7 @@ export function implementerPrompt(brief, previousModel) {
     '## How to work',
     '- Work only inside the current folder, which is a git worktree made for this task. Do not change files anywhere else, including the main checkout of this repository.',
     '- Never write to ~/.claude, ~/.agents or ~/.ssh: they must stay read-only.',
+    '- Never print, copy or commit secret values such as keys, tokens or the contents of .env files.',
     '- Do not commit. Leave your changes in the working tree.',
     '- Use the skills the task names. Run the checks it names before you finish.',
     '- Finish with the structured report: status (blocked only when you cannot go on), summary, files_changed, tests_run, concerns.',
@@ -126,6 +127,7 @@ async function context(env) {
 /** Record costs. A group's quota drop is split between the implementer and the reviews that used the same group. */
 async function finish(ctx, state, status, quotaBefore) {
   const quotaAfter = await refreshQuota({ env: ctx.env });
+  const parallel = ctx.runMarker ? endRun(ctx.runMarker) : false;
   saveState(ctx.env, { ...state, status });
   const used = (group) => {
     const before = remaining5h(quotaBefore, group);
@@ -137,7 +139,7 @@ async function finish(ctx, state, status, quotaBefore) {
   if (state.model) {
     appendLedger(ctx.dir, {
       role: 'implementer', task: state.task.id, model: state.model, group: state.group, size, status, rounds: state.rounds,
-      used5h: used(state.group), overlap: sharedWithReview || state.attempts.length > 1,
+      used5h: used(state.group), overlap: parallel || sharedWithReview || state.attempts.length > 1, phase: state.phase ?? 'dispatch',
       tokens: state.usage.reduce((n, u) => n + (u?.total_tokens ?? 0), 0),
     });
   }
@@ -146,11 +148,11 @@ async function finish(ctx, state, status, quotaBefore) {
   for (const [group, reviews] of byGroup) {
     const total = group === state.group ? null : used(group);
     for (const r of reviews) {
-      appendLedger(ctx.dir, { role: 'reviewer', task: state.task.id, model: r.model, group, size, used5h: total == null ? null : total / reviews.length, overlap: group === state.group, tokens: r.tokens });
+      appendLedger(ctx.dir, { role: 'reviewer', task: state.task.id, model: r.model, group, size, used5h: total == null ? null : total / reviews.length, overlap: parallel || group === state.group, tokens: r.tokens });
     }
   }
   return {
-    id: state.task.id, status, model: state.model, group: state.group, branch: state.branch, worktree: state.worktree,
+    id: state.task.id, status, model: state.model, group: state.group, branch: state.branch, worktree: state.worktree, base: state.base,
     conversationId: state.conversationId, files: state.gate0?.files ?? [], gate0: state.gate0 ?? null, report: state.report ?? null,
     review: state.review ? { ok: state.review.ok, model: state.review.model, verdict: state.review.verdict, summary: state.review.summary, issues: state.review.issues } : null,
     rounds: state.rounds, attempts: state.attempts, usage: state.usage,
@@ -173,6 +175,7 @@ export async function dispatch({ env = process.env, repo, task, brief }) {
   if (w.reused) state.notes.push('continued in the existing worktree for this task');
   if (state.mainBefore) state.notes.push('the main checkout has uncommitted changes; the task works from the last commit and cannot see them');
   saveState(env, state);
+  ctx.runMarker = startRun(ctx.dir);
   const quotaBefore = await freshQuota(env, ctx.dir);
   const tried = [];
   let previous = null;
@@ -201,6 +204,7 @@ export async function dispatch({ env = process.env, repo, task, brief }) {
     const outcome = await gateLoop(ctx, state);
     if (outcome === 'rounds-exhausted' && !movedUp) {
       movedUp = true;
+      appendLedger(ctx.dir, { role: 'implementer', task: task.id, model: pick.model, group: pick.group, size: task.size ?? 'M', status: 'moved-up', rounds: state.rounds, used5h: null, overlap: true, phase: 'dispatch' });
       snapshot(w.dir);
       previous = pick.model;
       state.notes.push(`${pick.model} did not pass in ${MAX_FIX_ROUNDS} fix rounds; moving up one model`);
@@ -222,7 +226,8 @@ export async function fix({ env = process.env, repo, id, notes }) {
   const saved = loadTask(env, repo, id);
   const ctx = await context(env);
   ctx.timeoutMs = (ctx.routing.timeoutMinutes?.[saved.task.size ?? 'M'] ?? 20) * 60_000;
-  const state = { ...saved, rounds: 0, notes: [], usage: [], reviews: [], attempts: saved.attempts ?? [] };
+  const state = { ...saved, rounds: 0, notes: [], usage: [], reviews: [], attempts: saved.attempts ?? [], phase: 'fix' };
+  ctx.runMarker = startRun(ctx.dir);
   const quotaBefore = await freshQuota(env, ctx.dir);
   const prompt = state.conversationId
     ? fixPrompt('Claude reviewed your work and asks for these changes:', [notes])

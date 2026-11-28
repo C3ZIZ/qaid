@@ -39,3 +39,29 @@ Its brief was thorough, but it invented report headings that clash with Qaid's s
 **Refactor.** The agent was unsure where a fallback task's work lives, so the fallback row now says the result keeps its worktree and branch.
 
 **Ruling:** one run per scenario instead of the five or more that writing-skills suggests for wording micro-tests. The baseline failures were clear-cut, and every one of them was fixed in the green run. Cost if wrong: a wording the skill leaves open shows up in real use and needs a refactor pass.
+
+## Final review and fix pass
+
+An Opus reviewer said "With fixes": no critical issues, 9 important. All 9 are fixed, each code fix with a test that failed first:
+1. **`base` is now in the dispatch result**, so Gate 2 can diff the task (`git -C <worktree> diff <base>`) and brief a reviewer subagent.
+2. **The ledger:**
+   - A Claude fix is recorded with `phase: 'fix'`.
+   - First-pass rates count one attempt per task and model, and a later Claude fix means the task did not pass the first time.
+   - A model that is moved up leaves a `moved-up` record.
+   - Estimates use only implementer runs that are not fixes.
+3. **Parallel runs:** a run marker per dispatch flags costs measured while another dispatch ran as overlapping, so they stay out of estimates.
+4. **The routing table** spends the run as it goes, so later tasks move groups below the reserve. It also estimates the reviewer and lists the models it skipped and why.
+5. **The workflow skill** adds the final whole-change review, merge-conflict handling, merging right after each accept, and quota per task in the summary.
+6. **Subagent work** in the workflow skill gets the brief, the notes and the Gate 0 problems, and its checks and scope are re-run before accept.
+7. **Checks** must pass in a fresh checkout, including setup such as `npm ci`.
+8. **No secret values** in briefs or fix notes, and the implementer rules say the same.
+9. **Both skill descriptions** now trigger only when they should. The workflow skill replaces subagent-driven development, and the brief skill applies only to qaid.
+
+**Minors done:** the `model` override field, a cap of two Claude fix rounds, a home for `failed` work, full paths, the `qaid:` sub-skill name, the cost claim softened, a concrete example, the duplicate blocked rule removed, "retired on" for past dates, and a clear error for bad `tasks.json`.
+
+**Minors deferred to phase 5:**
+- `~est` from tokens instead of `~?`
+- a weekly projection in the routing table
+- "tasks that fit before the reset" and suggested table changes in `/qaid:usage`
+- a retirement check in `doctor`
+- the Gate 1 reviewer seeing Claude's fix notes

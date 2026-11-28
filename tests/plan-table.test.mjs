@@ -76,3 +76,39 @@ test('a session start warns when a model in the table retires within a week', (t
   const out = JSON.parse(qaid(['hook', 'session-start'], { env: s.env }).stdout);
   assert.match(out.systemMessage, new RegExp(`gemini-4-neon-high retires on ${soon}`));
 });
+
+test('first-pass rates count each task once and never treat a Claude fix as a first pass; reviews and fixes stay out of estimates', () => {
+  const records = [
+    { role: 'implementer', task: 'a', model: 'm1', size: 'M', status: 'ready', rounds: 0, used5h: 0.2 },
+    { role: 'implementer', task: 'a', model: 'm1', size: 'M', status: 'ready', rounds: 0, used5h: 0.01, phase: 'fix' },
+    { role: 'implementer', task: 'b', model: 'm1', size: 'M', status: 'ready', rounds: 0, used5h: 0.2 },
+    { role: 'implementer', task: 'c', model: 'm0', size: 'M', status: 'moved-up', rounds: 2, used5h: null },
+    { role: 'reviewer', task: 'b', model: 'm1', size: 'M', used5h: 0.01 },
+    { role: 'reviewer', task: 'c', model: 'm1', size: 'M', used5h: 0.01 },
+    { role: 'reviewer', task: 'd', model: 'm1', size: 'M', used5h: 0.01 },
+  ];
+  const text = ledgerSummary(records).join('\n');
+  assert.match(text, /m1: 1 of 2 passed review on the first try/);
+  assert.match(text, /m0: 0 of 1 passed review on the first try/);
+  assert.doesNotMatch(text, /m1 \(M\): ~1%/, 'reviewer and fix runs are not implementer estimates');
+});
+
+test('the routing table spends the run as it goes: later tasks move when a group drops below its reserve', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const many = Array.from({ length: 8 }, (_, i) => ({ id: `h${i}`, size: 'M', risk: 'high' }));
+  const ledger = [0.15, 0.15, 0.15].map((used5h) => ({ role: 'implementer', model: 'gemini-4-carbon-high', size: 'M', used5h }));
+  const table = planTable({ tasks: many, routing: loadRouting(s.env), models, quota, ledger });
+  assert.equal(table.rows[0].model, 'gemini-4-carbon-high');
+  assert.equal(table.rows.at(-1).model, 'claude-opus-5-5-high');
+  assert.ok(table.rows.at(-1).skipped.some((x) => /below the reserve/.test(x.reason)));
+  assert.match(formatPlanTable(table, quota), /skipped gemini-4-carbon-high: Gemini 5-hour quota is below the reserve/);
+});
+
+test('the routing table estimates the reviewer from reviewer records', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const ledger = [0.01, 0.01, 0.01].map((used5h) => ({ role: 'reviewer', model: 'claude-opus-5-5-high', size: 'S', used5h }));
+  const table = planTable({ tasks: [tasks[0]], routing: loadRouting(s.env), models, quota, ledger });
+  const text = formatPlanTable(table, quota);
+  assert.match(text, /Reviewer: claude-opus-5-5-high ~1% per task \(Claude\+GPT\)/);
+  assert.match(text, /~\? have no estimate/, 't1 has no estimate yet, so the footnote shows');
+});
