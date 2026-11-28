@@ -26,6 +26,12 @@ if (args[0] === '-p' && args[1] === '/usage') {
     process.stdout.write(fs.readFileSync(path.join(here, `usage-${mode}.json`), 'utf8'));
     process.exit(0);
   }
+} else if (args[0] === 'models') {
+  console.log('Fetching available models...');
+  const ids = (process.env.FAKE_AGY_MODELS || 'gemini-4-hydrogen-medium,gemini-4-hydrogen-high,gemini-4-neon-medium,gemini-4-neon-high,gemini-4-carbon-high,claude-opus-5-5-high,claude-sonnet-5-5-high').split(',');
+  const names = { 'gemini-4-hydrogen-medium': 'Gemini 4 Hydrogen (Medium)', 'gemini-4-hydrogen-high': 'Gemini 4 Hydrogen (High)', 'gemini-4-neon-medium': 'Gemini 4 Neon (Medium)', 'gemini-4-neon-high': 'Gemini 4 Neon (High)', 'gemini-4-carbon-high': 'Gemini 4 Carbon (High)', 'claude-opus-5-5-high': 'Claude Opus 5.5 (High)', 'claude-sonnet-5-5-high': 'Claude Sonnet 5.5 (High)' };
+  for (const id of ids) console.log(`${id}\t${names[id] ?? id}`);
+  process.exit(0);
 } else if (args[0] === 'plugin' && args[1] === 'list') {
   console.log(process.env.FAKE_AGY_PLUGINS || '[]');
   process.exit(0);

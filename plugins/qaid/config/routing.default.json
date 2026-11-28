@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "reserves": { "h5": 0.1, "weekly": 0.15 },
+  "waitForResetMinutes": 20,
+  "timeoutMinutes": { "S": 10, "M": 20, "L": 40 },
+  "profiles": {
+    "mechanical": ["gemini-4-hydrogen-medium", "gemini-4-hydrogen-high", "claude-sonnet-5-5-medium"],
+    "small": ["gemini-4-hydrogen-high", "gemini-4-neon-medium", "claude-sonnet-5-5-high"],
+    "feature": ["gemini-4-neon-high", "gemini-4-hydrogen-xhigh", "claude-sonnet-5-5-high"],
+    "large": ["gemini-pro-orchestrator-neon", "gemini-4-neon-xhigh", "claude-sonnet-5-5-high"],
+    "hard": ["gemini-4-carbon-high", "gemini-4-neon-xhigh", "claude-opus-5-5-high"],
+    "reviewer": ["claude-opus-5-5-high", "gemini-4-carbon-high", "gemini-4-neon-high"]
+  },
+  "retires": {}
+}
