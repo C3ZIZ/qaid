@@ -20,6 +20,8 @@ test('agent rule files all lead to CLAUDE.md', () => {
     const file = path.join(root, name);
     // On Windows checkouts without symlink support git writes the target path as text.
     const text = fs.readFileSync(file, 'utf8');
-    assert.ok(text === rules || text.trim() === 'CLAUDE.md', `${name} must point to CLAUDE.md`);
+    const isLink = fs.lstatSync(file).isSymbolicLink();
+    assert.ok(isLink || text.trim() === 'CLAUDE.md', `${name} must be a symlink to CLAUDE.md, not a copy`);
+    if (isLink) assert.equal(text, rules);
   }
 });

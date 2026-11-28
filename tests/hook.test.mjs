@@ -77,3 +77,62 @@ test('the launcher fails gently when the plugin folder is gone', (t) => {
   assert.equal(cmd.status, 1);
   assert.match(cmd.stderr, /Start a new Claude Code session/);
 });
+
+const runLauncherWith = (s, args, input) => spawnSync(process.execPath, [launcher(s), ...args], { env: s.env, encoding: 'utf8', input });
+const settingsFile = (s) => path.join(s.configDir, 'settings.json');
+const goneRoot = (s) => fs.writeFileSync(path.join(s.stateDir, 'plugin-root.txt'), path.join(root, 'no-such-folder'));
+
+test("when the plugin folder is gone, the user's own status line still shows", (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  fs.mkdirSync(s.configDir, { recursive: true });
+  fs.writeFileSync(settingsFile(s), JSON.stringify({ statusLine: { type: 'command', command: 'echo mine' } }));
+  qaid(['statusline', 'install'], { env: s.env });
+  goneRoot(s);
+  const r = runLauncherWith(s, ['statusline'], '{}');
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.trim(), 'mine │ AG ?');
+});
+
+test("when the plugin folder is gone, removing the status line still restores the user's", (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  fs.mkdirSync(s.configDir, { recursive: true });
+  fs.writeFileSync(settingsFile(s), JSON.stringify({ theme: 'dark', statusLine: { type: 'command', command: 'echo mine' } }));
+  qaid(['statusline', 'install'], { env: s.env });
+  goneRoot(s);
+  const r = runLauncherWith(s, ['statusline', 'uninstall']);
+  assert.equal(r.status, 0, r.stderr);
+  const settings = JSON.parse(fs.readFileSync(settingsFile(s), 'utf8'));
+  assert.deepEqual(settings.statusLine, { type: 'command', command: 'echo mine' });
+  assert.equal(settings.theme, 'dark');
+});
+
+test('a half-deleted plugin folder still prints AG ? in the status line', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  qaid(['hook', 'session-start'], { env: s.env });
+  const copy = path.join(s.home, 'plugin-broken');
+  fs.cpSync(pluginDir, copy, { recursive: true });
+  fs.rmSync(path.join(copy, 'lib', 'format.mjs'));
+  fs.writeFileSync(path.join(s.stateDir, 'plugin-root.txt'), copy);
+  const r = runLauncherWith(s, ['statusline'], '{}');
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.trim(), 'AG ?');
+});
+
+test('the not-set-up message also covers a removed plugin', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  qaid(['hook', 'session-start'], { env: s.env });
+  goneRoot(s);
+  assert.match(runLauncherWith(s, ['usage']).stderr, /removed the Qaid plugin/);
+});
+
+test('the hook does not wait on agy again within a minute of a failed attempt', (t) => {
+  const s = sandbox({ FAKE_AGY_MODE: 'slow' }); t.after(s.cleanup);
+  fs.mkdirSync(s.stateDir, { recursive: true });
+  const old = new Date(Date.now() - 10 * 60_000).toISOString();
+  fs.writeFileSync(path.join(s.stateDir, 'quota-cache.json'), JSON.stringify({ schemaVersion: 1, mode: 'unknown', readAt: old, lastAttemptAt: new Date().toISOString(), groups: [], lastError: { at: new Date().toISOString(), message: 'agy did not answer /usage in time' } }));
+  const started = Date.now();
+  const r = qaid(['hook', 'session-start'], { env: s.env });
+  assert.equal(r.code, 0);
+  assert.ok(Date.now() - started < 5000, 'returned without waiting on agy');
+  assert.equal(agyCalls(s.logFile).length, 0);
+});

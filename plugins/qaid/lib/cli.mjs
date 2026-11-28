@@ -70,7 +70,8 @@ export const COMMANDS = {
     }
     let stdinText = '';
     try { if (!process.stdin.isTTY) stdinText = fs.readFileSync(0, 'utf8'); } catch { /* no stdin */ }
-    const line = await renderStatusline({ env, stdinText });
+    let line;
+    try { line = await renderStatusline({ env, stdinText }); } catch { line = 'AG ?'; }
     // Write synchronously and exit at once: a killed user command must not keep us alive.
     fs.writeSync(1, `${line}\n`);
     process.exit(0);

@@ -61,3 +61,21 @@ test('folders follow CLAUDE_CONFIG_DIR, QAID_HOME and QAID_FAKE_HOME', () => {
 test('shellPath uses forward slashes', () => {
   assert.equal(shellPath(['a', 'b', 'c'].join(path.sep)), 'a/b/c');
 });
+
+test('writeJsonAtomic writes through a symlink and keeps the file mode', { skip: process.platform === 'win32' }, () => {
+  const dir = tmp();
+  const real = path.join(dir, 'real.json');
+  const link = path.join(dir, 'link.json');
+  fs.writeFileSync(real, '{}');
+  fs.chmodSync(real, 0o600);
+  fs.symlinkSync(real, link);
+  writeJsonAtomic(link, { v: 1 });
+  assert.ok(fs.lstatSync(link).isSymbolicLink(), 'the link is still a link');
+  assert.deepEqual(readJson(real), { v: 1 });
+  assert.equal(fs.statSync(real).mode & 0o777, 0o600);
+});
+
+test('backups are private to the user', { skip: process.platform === 'win32' }, () => {
+  const file = backupText(tmp(), 'settings.json', '{"env":{"TOKEN":"x"}}');
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+});

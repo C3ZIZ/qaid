@@ -18,13 +18,24 @@ function pause(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-/** Write through a temporary file and a rename, so readers never see half a file. */
+/**
+ * Write through a temporary file and a rename, so readers never see half a file.
+ * A symlink is followed, so the file it points to is updated and the link stays,
+ * and an existing file keeps its permissions.
+ */
 export function writeTextAtomic(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  fs.writeFileSync(tmp, text);
+  let target = file;
+  let mode;
+  try {
+    target = fs.realpathSync(file);
+    mode = fs.statSync(target).mode & 0o777;
+  } catch { /* a new file */ }
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const tmp = `${target}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  fs.writeFileSync(tmp, text, mode === undefined ? undefined : { mode });
+  if (mode !== undefined) fs.chmodSync(tmp, mode);
   for (let attempt = 0; ; attempt++) {
-    try { fs.renameSync(tmp, file); return; }
+    try { fs.renameSync(tmp, target); return; }
     catch (e) {
       // Windows refuses to replace a file another process has open; retry briefly.
       if (attempt >= 5 || (e.code !== 'EPERM' && e.code !== 'EBUSY')) {
@@ -62,11 +73,12 @@ export function unlock(file) {
   fs.rmSync(file, { force: true });
 }
 
-/** Save a file's old contents under backups/<timestamp>/<name>. Returns the backup path. */
+/** Save a file's old contents under backups/<timestamp>/<name>, readable only by the user. Returns the backup path. */
 export function backupText(dir, name, text, now = new Date()) {
   const stamp = now.toISOString().replace(/[:.]/g, '-');
   const file = path.join(dir, 'backups', stamp, name);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  // Backups can hold secrets from settings.json, so only the user may read them.
+  fs.writeFileSync(file, text, { mode: 0o600 });
   return file;
 }
