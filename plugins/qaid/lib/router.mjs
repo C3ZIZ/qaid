@@ -63,3 +63,11 @@ export function route(task, { routing, models, quota, now = Date.now(), exclude 
   }
   return { profile, model: null, skipped, wait };
 }
+
+/** Models in the table that retire within `days`, for the session-start warning. */
+export function retiringSoon(routing, now = Date.now(), days = 7) {
+  return Object.entries(routing.retires ?? {})
+    .map(([id, date]) => ({ id, date, at: Date.parse(date) }))
+    .filter((r) => Number.isFinite(r.at) && r.at >= now - 86_400_000 && r.at - now <= days * 86_400_000)
+    .map(({ id, date }) => ({ id, date }));
+}

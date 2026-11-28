@@ -14,6 +14,9 @@ import { runSync, runUndo, formatSync } from './sync.mjs';
 import { guardDecision } from './guard.mjs';
 import { dispatch, fix, accept, discard, preflight, routeOnly } from './dispatch.mjs';
 import { currentModels } from './models.mjs';
+import { planTable, formatPlanTable } from './plan-table.mjs';
+import { readLedger, ledgerSummary } from './ledger.mjs';
+import { loadRouting } from './router.mjs';
 
 const HELP = `qaid (قائد): lead Antigravity models from Claude Code
 
@@ -28,6 +31,7 @@ Usage:
   qaid undo                           Reverse everything qaid sync changed
   qaid preflight                      Check that tasks can be dispatched (JSON)
   qaid route --task <file>            Show the model a task would get (JSON)
+  qaid plan-table --tasks <file>      Show the routing table for a list of tasks
   qaid dispatch --task <file> --brief <file> [--repo <dir>]   Run a task on Antigravity (JSON)
   qaid fix --id <id> --notes <file> [--repo <dir>]            Send Claude's review notes to the task (JSON)
   qaid accept --id <id> --message <file> [--repo <dir>]       Squash the task into one commit (JSON)
@@ -43,7 +47,11 @@ const ALIASES = { '--help': 'help', '-h': 'help', '--version': 'version' };
 export const COMMANDS = {
   async usage({ flags, env }) {
     const cache = flags.has('--refresh') ? await refreshQuota({ env }) : loadQuota(stateDir(env));
-    out(flags.has('--json') ? JSON.stringify(cache, null, 2) : usageReport(cache));
+    if (flags.has('--json')) out(JSON.stringify(cache, null, 2));
+    else {
+      const extra = ledgerSummary(readLedger(stateDir(env)));
+      out(extra.length ? `${usageReport(cache)}\n\n${extra.join('\n')}` : usageReport(cache));
+    }
     return 0;
   },
 
@@ -126,6 +134,16 @@ export const COMMANDS = {
     const r = await preflight({ env });
     out(JSON.stringify(r, null, 2));
     return r.ok ? 0 : 1;
+  },
+
+  async 'plan-table'({ argv, flags, env }) {
+    const tasks = JSON.parse(fs.readFileSync(option(argv, '--tasks'), 'utf8'));
+    const dir = stateDir(env);
+    const quota = loadQuota(dir);
+    const models = await currentModels({ agy: resolveAgy({ env, config: loadConfig(env) }), env, dir });
+    const table = planTable({ tasks, routing: loadRouting(env), models, quota, ledger: readLedger(dir) });
+    out(flags.has('--json') ? JSON.stringify({ ...table, projected: Object.fromEntries(table.projected) }, null, 2) : formatPlanTable(table, quota));
+    return 0;
   },
 
   async route({ argv, env }) {
