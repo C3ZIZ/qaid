@@ -1,8 +1,17 @@
 {
   "name": "qaid",
-  "version": "0.1.0",
+  "version": "26.11.282037",
   "description": "Lead Antigravity models from Claude Code: quota-aware dispatch, shared skills, and Claude review.",
-  "author": { "name": "Abdulaziz Hafiz" },
+  "author": {
+    "name": "Abdulaziz Hafiz"
+  },
   "license": "MIT",
-  "keywords": ["antigravity", "agy", "gemini", "orchestration", "subagents", "quota"]
+  "keywords": [
+    "antigravity",
+    "agy",
+    "gemini",
+    "orchestration",
+    "subagents",
+    "quota"
+  ]
 }
