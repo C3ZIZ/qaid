@@ -1,9 +1,9 @@
-# Claude Master Antigravity: design
+# Claude Leader (قائد): design
 
 Date: 2026-11-28
 Status: approved in conversation, awaiting review of this written spec
-Plugin name (working): `antigravity-master`
-Repository (working): `claude-master-antigravity`
+Plugin name: `claude-leader`, display name Claude Leader (قائد)
+Repository: `claude-leader`. Bridge CLI: `qaid` (قائد, "leader")
 
 ## 1. Goal
 
@@ -43,7 +43,7 @@ These were checked on 2026-11-28 against `agy` 1.5.19 on macOS. The design depen
 In scope for version 1:
 
 - A Claude Code plugin with skills, commands, a SessionStart hook and a status line.
-- A bridge program, `agb`, that does all mechanical work.
+- A bridge program, `qaid`, that does all mechanical work.
 - Skill sharing through the global `skills.json`, with duplicate cleanup and undo.
 - Quota-aware routing, dispatch, three review gates and fallback.
 - macOS, Linux and Windows.
@@ -58,25 +58,25 @@ Out of scope for version 1:
 
 ## 4. Architecture
 
-Opus drives Antigravity through one program, `agb`, which it runs with the Bash tool, often in the background. `agb` finds `agy`, reads quota, writes the skill config, runs tasks, runs checks, asks the Antigravity reviewer, and records costs. It returns a short JSON summary, so Opus pays only for writing the brief and reading the result.
+Opus drives Antigravity through one program, `qaid`, which it runs with the Bash tool, often in the background. `qaid` finds `agy`, reads quota, writes the skill config, runs tasks, runs checks, asks the Antigravity reviewer, and records costs. It returns a short JSON summary, so Opus pays only for writing the brief and reading the result.
 
 Two alternatives were rejected:
 
 - **MCP server.** Its tool schemas load into every session, long tasks hit tool timeouts, and parallel dispatch is awkward.
 - **A Claude subagent per task.** Every task would pay Claude tokens twice, and detail would be lost between the subagent and Opus.
 
-`agb` is plain Node.js (ES modules) with no npm dependencies. It behaves the same on every operating system and handles JSON and child processes well. Claude Code users almost always have Node, and setup reports a clear error when it is missing.
+`qaid` is plain Node.js (ES modules) with no npm dependencies. It behaves the same on every operating system and handles JSON and child processes well. Claude Code users almost always have Node, and setup reports a clear error when it is missing.
 
 ## 5. Repository layout
 
 The repository is its own Claude Code marketplace.
 
 ```text
-claude-master-antigravity/
+claude-leader/
 ├── .claude-plugin/marketplace.json
-├── plugins/antigravity-master/
+├── plugins/claude-leader/
 │   ├── .claude-plugin/plugin.json
-│   ├── bin/agb.mjs                 entry point and subcommand dispatch
+│   ├── bin/qaid.mjs                 entry point and subcommand dispatch
 │   ├── lib/
 │   │   ├── locate.mjs              find, install and version-check agy
 │   │   ├── quota.mjs               read /usage, normalize, cache
@@ -105,11 +105,11 @@ claude-master-antigravity/
 └── LICENSE                         MIT
 ```
 
-Each `lib/` module has one job and is tested alone against recorded `agy` output. Skills and commands tell Opus when and why. `agb` does the how.
+Each `lib/` module has one job and is tested alone against recorded `agy` output. Skills and commands tell Opus when and why. `qaid` does the how.
 
 ### State
 
-`/plugin update` replaces the plugin folder, so state lives in `~/.claude/antigravity-master/`:
+`/plugin update` replaces the plugin folder, so state lives in `~/.claude/claude-leader/`:
 
 | File | Contents |
 | --- | --- |
@@ -120,11 +120,11 @@ Each `lib/` module has one job and is tested alone against recorded `agy` output
 | `sync-state.json` | The `skills.json` entries this plugin owns and every change it made. |
 | `backups/<timestamp>/` | Anything sync moved, plus earlier copies of edited files. |
 
-Every file has a `schemaVersion`. `agb` migrates older files on start and backs them up first. Writes go to a temporary file followed by a rename, under a lock file.
+Every file has a `schemaVersion`. `qaid` migrates older files on start and backs them up first. Writes go to a temporary file followed by a rename, under a lock file.
 
 ## 6. Finding and installing Antigravity
 
-`agb` looks for the CLI in this order:
+`qaid` looks for the CLI in this order:
 
 1. `agyPath` in `config.json`.
 2. `agy` on `PATH`.
@@ -144,7 +144,7 @@ Every file has a `schemaVersion`. `agb` migrates older files on start and backs 
 
 ## 7. Skill sharing
 
-`agb sync` makes Claude Code the single source of skills for Antigravity.
+`qaid sync` makes Claude Code the single source of skills for Antigravity.
 
 1. Collect sources:
    - `~/.claude/skills/`
@@ -154,7 +154,7 @@ Every file has a `schemaVersion`. `agb` migrates older files on start and backs 
 4. Handle duplicates as below.
 5. Verify through `agy -p /skills --output-format json`. Each Claude skill must resolve to a real path under `~/.claude`. If any does not, report the missing names and exit non-zero.
 
-The SessionStart hook runs `agb sync --quiet`, which rewrites `skills.json` only when its contents would change. `/antigravity-master:sync` runs the same sync on demand, for example after installing a plugin mid-session.
+The SessionStart hook runs `qaid sync --quiet`, which rewrites `skills.json` only when its contents would change. `/claude-leader:sync` runs the same sync on demand, for example after installing a plugin mid-session.
 
 ### Duplicates
 
@@ -168,7 +168,7 @@ The user chose to back up, then disable.
 | `~/.agents/skills/` (managed by the `npx skills` tool and shared with other agents) | Never changed. Identical content is fine. Different content is reported. |
 | Skills that exist only in Antigravity | Left alone. |
 
-`agb undo` restores the latest backup, re-enables the disabled plugins and removes this plugin's `skills.json` entries.
+`qaid undo` restores the latest backup, re-enables the disabled plugins and removes this plugin's `skills.json` entries.
 
 ### Edge cases
 
@@ -217,7 +217,7 @@ Why these defaults:
 - The router checks every candidate against the cached `agy models` list. The cache refreshes daily and at session start. A candidate missing from the account is skipped, with a warning in the routing table and in `doctor`.
 - Table entries may carry a `retires` date. `doctor` warns within 7 days of it, and the router skips the entry after it.
 - Each plugin release ships a new default table. User overrides always win.
-- The ledger tracks how often each model passes review on the first try. `/antigravity-master:usage` shows these rates and suggests table changes. Version 1 never edits the table itself.
+- The ledger tracks how often each model passes review on the first try. `/claude-leader:usage` shows these rates and suggests table changes. Version 1 never edits the table itself.
 
 ### Using quota
 
@@ -231,8 +231,8 @@ After each dispatch, the ledger records the drop in `remaining_fraction` for the
 
 The `antigravity-driven-development` skill applies when Opus executes an implementation plan. It replaces the implementer step of subagent-driven development and keeps that workflow's review discipline.
 
-1. **Preflight.** `agb preflight` returns quota, available models, sync status and `agy` health. When Antigravity is unusable, Opus says why and runs the plan with Claude subagents.
-2. **Routing table.** Opus tags the tasks and `agb route` fills in model, estimated cost and projected quota. Opus may override a choice and gives the reason. Opus shows the table to the user and continues without waiting:
+1. **Preflight.** `qaid preflight` returns quota, available models, sync status and `agy` health. When Antigravity is unusable, Opus says why and runs the plan with Claude subagents.
+2. **Routing table.** Opus tags the tasks and `qaid route` fills in model, estimated cost and projected quota. Opus may override a choice and gives the reason. Opus shows the table to the user and continues without waiting:
 
    ```text
    #  Task                Size Risk  Model                   Est   Group
@@ -250,16 +250,16 @@ The `antigravity-driven-development` skill applies when Opus executes an impleme
    - acceptance criteria and test commands
    - skills to use, by name
    - constraints: work only in the worktree, never write to `~/.claude`, never include secret values, do not commit
-4. **Dispatch.** `agb dispatch` creates a git worktree and branch for the task and runs
+4. **Dispatch.** `qaid dispatch` creates a git worktree and branch for the task and runs
    `agy -p <brief> --model <id> --mode auto --output-format json --json-schema schemas/report.schema.json --print-timeout <by size>`.
    The report schema requires `status`, `summary`, `files_changed`, `tests_run` and `concerns`. Opus runs independent tasks in parallel in the background.
-5. **Gate 0, free.** `agb` runs the project's build, test and lint commands. It checks that the diff is not empty, stays within the files the brief allows, and left the skill checksums unchanged.
+5. **Gate 0, free.** `qaid` runs the project's build, test and lint commands. It checks that the diff is not empty, stays within the files the brief allows, and left the skill checksums unchanged.
 6. **Gate 1, Antigravity reviewer.** The reviewer receives the brief, the diff and the check output, and returns a verdict that follows `schemas/review.schema.json`: `verdict`, plus `issues` with `severity`, `file`, `line` and `fix`. Issues go back into the implementer's conversation with `--conversation <id>`.
 7. **Gate 2, Claude, always.** Opus reads the Gate 1 verdict and the diff.
    - For low-risk tasks, Opus reads the diff summary, the key changes and the verdict.
    - For high-risk tasks, or when Gate 1 raised concerns, Opus reads the full diff and may dispatch a Claude code-review subagent.
    - Opus's findings go back to the same Antigravity conversation as a fix list.
-8. **Commit and merge.** After Gate 2, `agb` commits the task branch, and Opus merges task branches one at a time. Opus resolves small conflicts and sends large ones back to Antigravity with the conflict as context. After the last task, Opus runs the full test suite and reviews the whole change.
+8. **Commit and merge.** After Gate 2, `qaid` commits the task branch, and Opus merges task branches one at a time. Opus resolves small conflicts and sends large ones back to Antigravity with the conflict as context. After the last task, Opus runs the full test suite and reviews the whole change.
 9. **Summary.** Opus reports, per task, the model, review rounds, quota spent and any fallback, then quota before and after the run.
 
 ### Failures
@@ -267,7 +267,7 @@ The `antigravity-driven-development` skill applies when Opus executes an impleme
 | Failure | Response |
 | --- | --- |
 | Quota error during a run | Mark the group exhausted, keep the worktree, and route the same brief to the next candidate. |
-| Capacity or rate errors | `agy` retries them itself; `agb` logs them. |
+| Capacity or rate errors | `agy` retries them itself; `qaid` logs them. |
 | Timeout | Stop the run, resume once with `--conversation <id>` and the prompt "continue", then move up one model. |
 | `SUCCESS` with no diff, or tests not run | Treat as a failure. |
 | Review issues | Up to 2 fix rounds in the same conversation, then one higher model, then Claude fallback. |
@@ -278,10 +278,10 @@ The `antigravity-driven-development` skill applies when Opus executes an impleme
 
 All four places read the same cached snapshot.
 
-- **Status line.** `agb statusline` reads only the cache, so it is instant and costs no tokens. When the cache is older than 5 minutes, it starts a detached refresh. Example: `AG Gemini 5h 100% wk 54% ↻6d | C+G 100/100`. It shows yellow below 30% and red below 15%. Setup asks before editing `~/.claude/settings.json`. When the user already has a status line, setup wraps it so the user's output comes first.
+- **Status line.** `qaid statusline` reads only the cache, so it is instant and costs no tokens. When the cache is older than 5 minutes, it starts a detached refresh. Example: `AG Gemini 5h 100% wk 54% ↻6d | C+G 100/100`. It shows yellow below 30% and red below 15%. Setup asks before editing `~/.claude/settings.json`. When the user already has a status line, setup wraps it so the user's output comes first.
 - **Session start.** The hook syncs skills and refreshes quota with a 10-second limit, using the cache when time runs out. It shows one line to the user and passes the same line to Claude as context. It warns when a group is below 20% or a model in the table retires within 7 days.
 - **Routing table.** It shows quota before, projected quota after, and, at the end, actual quota after.
-- **`/antigravity-master:usage`.**
+- **`/claude-leader:usage`.**
   - a bar and reset countdown per group
   - this session's cost per task
   - median cost by model and size
@@ -293,9 +293,9 @@ All four places read the same cached snapshot.
 ### Platforms
 
 - **Paths.** All paths come from `os.homedir()` and `path`, plus `%LOCALAPPDATA%` on Windows.
-- **Process spawning.** `agb` starts `agy` or `agy.exe` directly with an argument list, never through a shell.
+- **Process spawning.** `qaid` starts `agy` or `agy.exe` directly with an argument list, never through a shell.
 - **Briefs.** They go to `agy` through a file or standard input, never as one long argument, because Windows limits command lines to about 32,000 characters.
-- **Hooks.** They run `node "${CLAUDE_PLUGIN_ROOT}/bin/agb.mjs" <subcommand>`.
+- **Hooks.** They run `node "${CLAUDE_PLUGIN_ROOT}/bin/qaid.mjs" <subcommand>`.
 
 ### Safety
 
@@ -303,7 +303,7 @@ All four places read the same cached snapshot.
 - The installer runs only from `antigravity.google`, and only after the user agrees.
 - `--mode auto` runs only inside the task worktree. `--dangerously-skip-permissions` stays off unless `config.json` opts in.
 - Antigravity runs get deny rules for `~/.claude/**`, `.env*` files and SSH keys.
-- Every change to the user's files (`skills.json`, disabled plugins, the status line in `settings.json`) is backed up and reversible with `agb undo`.
+- Every change to the user's files (`skills.json`, disabled plugins, the status line in `settings.json`) is backed up and reversible with `qaid undo`.
 
 ## 12. Releases, repository conventions and testing
 
@@ -323,7 +323,7 @@ These follow the git guide in the user's Aziz World repository.
 - A merge into `main` is a release. The release script tags the newest commit on `main` as `vYY.MM.DD.HH.MM` in Riyadh time and publishes a GitHub Release with that commit's message as its notes. Tags are never moved or deleted.
 - Before tagging, the release script writes a semver-valid version derived from the same time into `plugin.json` and `marketplace.json`: major `YY`, minor month, patch `DDHHMM` as a plain integer. A tag of `v26.11.28.19.39` gives `26.11.281939`. The version only grows, which Claude Code needs to detect updates.
 - Users update through marketplace auto-update or `/plugin update`.
-- The README lists the range of `agy` versions the release was tested with. `agb doctor --contract` runs the zero-token commands (`/usage`, `/skills`, `models`) and checks that their output still has the fields `agb` reads. The parsers ignore unknown fields.
+- The README lists the range of `agy` versions the release was tested with. `qaid doctor --contract` runs the zero-token commands (`/usage`, `/skills`, `models`) and checks that their output still has the fields `qaid` reads. The parsers ignore unknown fields.
 
 ### Testing
 
