@@ -360,6 +360,17 @@ Each item gets a short probe before the code that depends on it.
 5. **Update detection.** Check how Claude Code detects plugin updates from the `version` field, and that the timestamp-based version works.
 6. **Nested skill folders.** Check how plugins that keep skills in nested folders (for example `ui-ux-pro-max` under `.claude/skills/`) declare them, so sync finds the right folder.
 
+### Answered (2026-11-28, agy 1.5.19)
+
+- **Item 1, long briefs:** they go in on stdin with no `-p` (`agy --model M --output-format json < brief.md`).
+- **Item 2, deny rules:**
+  - A `PreToolUse` hook does the job instead of permission strings. It ships as the plugin `~/.gemini/config/plugins/qaid-guard` and acts only when `QAID_DISPATCH=1`.
+  - A live test confirmed it denies `write_file` and shell writes into `~/.claude`.
+  - Task worktrees therefore live in `~/.qaid/worktrees`, outside `~/.claude`.
+- **Item 4, unattended commands:** `--mode auto` is not available on every account. Commands then follow the user's Antigravity permission settings. `dispatch.skipPermissions: true` in `config.json` opts in to `--dangerously-skip-permissions`.
+- **Item 6, nested skill folders:** see the probe results in section 7.
+- **Structured reports:** `--json-schema` returns the parsed object as `structured_output`.
+
 ## 14. Sources
 
 - Antigravity: [Choose a model](https://antigravity.google/docs/models/), [Getting started](https://antigravity.google/docs/getting-started), [Installation and auth](https://antigravity.google/docs/install), [CLI reference](https://antigravity.google/docs/cli/reference)
