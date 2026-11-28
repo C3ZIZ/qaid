@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { stateDir, pluginRoot } from './platform.mjs';
 import { readJson, tryLock, unlock } from './state.mjs';
@@ -5,6 +6,7 @@ import { loadQuota } from './quota.mjs';
 import { refreshQuota } from './refresh.mjs';
 import { usageReport } from './format.mjs';
 import { sessionStart } from './hook.mjs';
+import { renderStatusline, installStatusline, uninstallStatusline } from './statusline.mjs';
 
 const HELP = `qaid (قائد): Claude Leader's bridge to Antigravity
 
@@ -55,6 +57,20 @@ export const COMMANDS = {
     }
     out(JSON.stringify(await sessionStart({ env })));
     return 0;
+  },
+
+  async statusline({ args, env }) {
+    if (args[0] === 'install' || args[0] === 'uninstall') {
+      const result = (args[0] === 'install' ? installStatusline : uninstallStatusline)({ env });
+      (result.ok ? out : err)(result.message);
+      return result.ok ? 0 : 1;
+    }
+    let stdinText = '';
+    try { if (!process.stdin.isTTY) stdinText = fs.readFileSync(0, 'utf8'); } catch { /* no stdin */ }
+    const line = await renderStatusline({ env, stdinText });
+    // Write synchronously and exit at once: a killed user command must not keep us alive.
+    fs.writeSync(1, `${line}\n`);
+    process.exit(0);
   },
 };
 
