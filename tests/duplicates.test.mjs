@@ -90,3 +90,22 @@ test('listAgyPlugins reads agy plugin list --json', async (t) => {
   assert.deepEqual(await listAgyPlugins(agy, { env: s.env }), plugins);
   assert.deepEqual(await listAgyPlugins(null), []);
 });
+
+test('each cleanup action is reported as it happens, so an interrupted sync can still be undone', async (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const { sources, index } = setup(s);
+  const dup = findDuplicates({ env: s.env, sources, index, agyPlugins: plugins });
+  const seen = [];
+  await applyDuplicates({ dup, agy, env: s.env, backupRoot: path.join(s.stateDir, 'backups', 'r'), onAction: (a) => seen.push(a.type) });
+  assert.deepEqual(seen, ['move', 'disable-plugin']);
+});
+
+test('a move from inside Claude or ~/.agents is always refused', async (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  addSkill(path.join(s.configDir, 'skills'), 'alpha');
+  const dup = { move: [{ name: 'alpha', from: path.join(s.configDir, 'skills', 'alpha') }], disable: [], differ: [] };
+  const { actions, failures } = await applyDuplicates({ dup, agy, env: s.env, backupRoot: path.join(s.stateDir, 'b') });
+  assert.deepEqual(actions, []);
+  assert.match(failures[0], /refused to move .* inside Claude/);
+  assert.ok(fs.existsSync(path.join(s.configDir, 'skills', 'alpha', 'SKILL.md')));
+});

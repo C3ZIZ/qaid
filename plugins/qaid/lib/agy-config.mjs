@@ -24,8 +24,8 @@ export function desiredEntries(sources) {
 export function loadSyncState(env = process.env) {
   const s = readJson(syncStatePath(env), null);
   return s && s.schemaVersion === 1 && Array.isArray(s.ownedEntries) && Array.isArray(s.runs)
-    ? s
-    : { schemaVersion: 1, ownedEntries: [], runs: [] };
+    ? { shared: false, ...s }
+    : { schemaVersion: 1, ownedEntries: [], runs: [], shared: false };
 }
 
 export function saveSyncState(env, state) {

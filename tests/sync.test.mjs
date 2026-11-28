@@ -78,14 +78,16 @@ test('skills.json that is not valid JSON stops sync with one line and stays unch
   assert.equal(fs.readFileSync(skillsJson(s), 'utf8'), '{ broken');
 });
 
-test('each session start follows a plugin update to its new folder, and touches nothing else', (t) => {
+test('after setup, each session start follows a plugin update to its new folder, and touches nothing else', (t) => {
   const { s } = setup(); t.after(s.cleanup);
-  qaid(['hook', 'session-start'], { env: s.env });
+  qaid(['sync'], { env: s.env });
+  const callsAfterSync = agyCalls(s.logFile).length;
+  addSkill(path.join(s.home, '.gemini', 'skills'), 'alpha', 'a new copy');
   const updated = addPlugin(s.configDir, 'tools@market', { version: '2.0.0', skills: ['tool-skill'] });
   qaid(['hook', 'session-start'], { env: s.env });
   assert.deepEqual(readEntries(s), [path.join(s.configDir, 'skills'), path.join(updated, 'skills')]);
   assert.ok(fs.existsSync(copy(s, 'alpha')), 'the hook never moves copies');
-  assert.ok(!agyCalls(s.logFile).some((c) => c[0] === 'plugin'), 'the hook never changes plugins');
+  assert.ok(!agyCalls(s.logFile).slice(callsAfterSync).some((c) => c[0] === 'plugin'), 'the hook never changes plugins');
 });
 
 test('doctor reports whether skills are shared', (t) => {
@@ -93,4 +95,69 @@ test('doctor reports whether skills are shared', (t) => {
   assert.match(qaid(['doctor'], { env: s.env }).stdout, /Skills: not shared with Antigravity yet \(run \/qaid:setup\)/);
   qaid(['sync'], { env: s.env });
   assert.match(qaid(['doctor'], { env: s.env }).stdout, /Skills: Antigravity reads 2 Claude folders in place/);
+});
+
+test('a ~/.gemini/skills folder that links to Claude never makes sync move Claude skills', (t) => {
+  const s = sandbox({ FAKE_AGY_PLUGINS: '[]' }); t.after(s.cleanup);
+  addSkill(path.join(s.configDir, 'skills'), 'alpha');
+  fs.mkdirSync(path.join(s.home, '.gemini'), { recursive: true });
+  fs.symlinkSync(path.join(s.configDir, 'skills'), path.join(s.home, '.gemini', 'skills'), 'junction');
+  const r = qaid(['sync'], { env: s.env });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.ok(fs.existsSync(path.join(s.configDir, 'skills', 'alpha', 'SKILL.md')), 'the Claude skill stays');
+  assert.doesNotMatch(r.stdout, /Moved/);
+});
+
+test('before setup, a session start never shares skills', (t) => {
+  const { s } = setup(); t.after(s.cleanup);
+  qaid(['hook', 'session-start'], { env: s.env });
+  assert.equal(fs.existsSync(skillsJson(s)), false);
+  assert.match(qaid(['doctor'], { env: s.env }).stdout, /Skills: not shared with Antigravity yet/);
+});
+
+test('after undo, a session start does not share skills again', (t) => {
+  const { s } = setup(); t.after(s.cleanup);
+  qaid(['sync'], { env: s.env });
+  qaid(['undo'], { env: s.env });
+  qaid(['hook', 'session-start'], { env: s.env });
+  assert.equal(fs.existsSync(skillsJson(s)), false);
+});
+
+test('undo keeps only what it could not undo, so a later undo finishes cleanly', (t) => {
+  const { s } = setup({ FAKE_AGY_PLUGINS: '[]' }); t.after(s.cleanup);
+  addSkill(path.join(s.configDir, 'skills'), 'beta');
+  addSkill(path.join(s.home, '.gemini', 'skills'), 'beta', 'old beta');
+  qaid(['sync'], { env: s.env });
+  addSkill(path.join(s.home, '.gemini', 'skills'), 'alpha', 'made again by the user');
+  const first = qaid(['undo'], { env: s.env });
+  assert.equal(first.code, 1);
+  assert.match(fs.readFileSync(path.join(copy(s, 'beta'), 'SKILL.md'), 'utf8'), /old beta/);
+  fs.rmSync(copy(s, 'alpha'), { recursive: true });
+  const second = qaid(['undo'], { env: s.env });
+  assert.equal(second.code, 0, second.stderr);
+  assert.match(fs.readFileSync(path.join(copy(s, 'alpha'), 'SKILL.md'), 'utf8'), /old copy/);
+  assert.match(qaid(['undo'], { env: s.env }).stdout, /Nothing to undo/);
+});
+
+test('a failing plugin list is reported instead of silently skipping the disable step', (t) => {
+  const { s } = setup({ FAKE_AGY_PLUGINS: 'not json' }); t.after(s.cleanup);
+  const r = qaid(['sync'], { env: s.env });
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /could not list Antigravity's plugins/);
+});
+
+test('sync refuses to change anything when the Antigravity CLI is missing', (t) => {
+  const { s } = setup({ QAID_AGY_CMD: undefined, PATH: path.dirname(process.execPath), Path: undefined }); t.after(s.cleanup);
+  const r = qaid(['sync'], { env: s.env });
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /Antigravity CLI was not found/);
+  assert.ok(fs.existsSync(copy(s, 'alpha')), 'nothing was moved');
+});
+
+test('the same skill name in two Claude folders is reported as a clash, not as missing', (t) => {
+  const { s } = setup({ FAKE_AGY_PLUGINS: '[]' }); t.after(s.cleanup);
+  addPlugin(s.configDir, 'more@market', { skills: ['alpha'] });
+  const r = qaid(['sync'], { env: s.env });
+  assert.equal(r.code, 0, r.stdout);
+  assert.match(r.stdout, /alpha is in more than one Claude folder/);
 });

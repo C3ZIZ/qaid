@@ -13,11 +13,12 @@ export async function listAgySkills(agy, { env, cwd } = {}) {
 }
 
 /** Every Claude skill must reach Antigravity under its own name, read from its Claude folder or an identical copy. */
-export function checkSkills(index, agySkills) {
+export function checkSkills(index, agySkills, clashes = new Set()) {
   const byName = new Map(agySkills.map((s) => [s.name, s]));
   const missing = [];
   const elsewhere = [];
   for (const [name, dir] of index) {
+    if (clashes.has(name)) continue; // reported separately: Antigravity loads only one of them
     const found = byName.get(name);
     if (!found) missing.push(name);
     else if (!sameSkill(path.dirname(found.path), dir)) elsewhere.push({ name, path: found.path });

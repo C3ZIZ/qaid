@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { geminiDir, agentsSkillsDir } from './agy-config.mjs';
+import { claudeConfigDir, homeDir } from './platform.mjs';
 import { readJson } from './state.mjs';
 import { runCommand } from './proc.mjs';
 
@@ -28,14 +29,29 @@ export function sameSkill(a, b) {
   return ha !== null && ha === hashDir(b);
 }
 
+/** Antigravity's plugins, [] without agy, or null when agy could not list them. */
 export async function listAgyPlugins(agy, { env, cwd } = {}) {
   if (!agy) return [];
   const r = await runCommand(agy.command, ['plugin', 'list', '--json'], { timeoutMs: 30_000, env, cwd });
-  if (r.code !== 0) return [];
+  if (r.code !== 0) return null;
   try {
     const list = JSON.parse(r.stdout);
-    return Array.isArray(list) ? list : [];
-  } catch { return []; }
+    return Array.isArray(list) ? list : null;
+  } catch { return null; }
+}
+
+function realOrSelf(p) {
+  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
+}
+
+function isInside(child, parent) {
+  const rel = path.relative(parent, child);
+  return !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+/** Folders Qaid must never move anything out of: Claude's own, and ~/.agents, which other tools own. */
+function protectedRoots(env) {
+  return [claudeConfigDir(env), path.join(homeDir(env), '.agents')].map(realOrSelf);
 }
 
 function readNames(dir) {
@@ -52,17 +68,22 @@ export function findDuplicates({ env = process.env, sources, index, agyPlugins =
   const claudePlugins = new Set(sources.plugins.map((p) => p.name));
   const imports = readJson(path.join(geminiDir(env), 'config', 'import_manifest.json'), {})?.imports ?? [];
   const imported = new Set(imports.filter((i) => i?.source === 'claude-code').map((i) => i.name));
-  const disable = agyPlugins
+  const disable = (agyPlugins ?? [])
     .filter((p) => p && p.enabled && imported.has(p.name) && claudePlugins.has(p.name))
     .map((p) => p.name)
     .sort();
   const move = [];
   const copies = path.join(geminiDir(env), 'skills');
+  const roots = protectedRoots(env);
   for (const name of readNames(copies)) {
     if (!index.has(name)) continue;
     const from = path.join(copies, name);
     const st = fs.lstatSync(from);
-    if (st.isDirectory() && !st.isSymbolicLink()) move.push({ name, from });
+    if (!st.isDirectory() || st.isSymbolicLink()) continue;
+    // ~/.gemini/skills itself may be a link into Claude or ~/.agents: those folders are never copies.
+    const real = realOrSelf(from);
+    if (real === index.get(name) || roots.some((root) => isInside(real, root))) continue;
+    move.push({ name, from });
   }
   const differ = [];
   for (const name of readNames(agentsSkillsDir(env))) {
@@ -74,55 +95,79 @@ export function findDuplicates({ env = process.env, sources, index, agyPlugins =
 
 export const hasWork = (dup) => Boolean(dup && (dup.disable.length || dup.move.length));
 
+/** Move a folder. Across disks it is copied first; a failed removal afterwards is returned, not thrown. */
 function moveDir(from, to) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
-  try { fs.renameSync(from, to); }
+  try { fs.renameSync(from, to); return null; }
   catch (e) {
     if (e.code !== 'EXDEV') throw e;
     fs.cpSync(from, to, { recursive: true });
-    fs.rmSync(from, { recursive: true, force: true });
+    try { fs.rmSync(from, { recursive: true, force: true }); return null; }
+    catch (rmError) { return `copied ${from} into the backup but could not remove it: ${rmError.message}`; }
   }
 }
 
-export async function applyDuplicates({ dup, agy, env, cwd, backupRoot }) {
+/** Apply the cleanup. onAction is called after each change, so it can be recorded at once. */
+export async function applyDuplicates({ dup, agy, env, cwd, backupRoot, onAction = () => {} }) {
   const actions = [];
   const failures = [];
+  const record = (a) => { actions.push(a); onAction(a); };
+  const roots = protectedRoots(env);
   for (const m of dup.move) {
     const to = path.join(backupRoot, 'gemini-skills', m.name);
+    if (roots.some((root) => isInside(realOrSelf(m.from), root))) {
+      failures.push(`refused to move ${m.from}: it is inside Claude's folders or ~/.agents`);
+      continue;
+    }
     try {
-      moveDir(m.from, to);
-      actions.push({ type: 'move', from: m.from, to });
+      const leftover = moveDir(m.from, to);
+      record({ type: 'move', from: m.from, to });
+      if (leftover) failures.push(leftover);
     } catch (e) { failures.push(`could not move ${m.from}: ${e.message}`); }
   }
   for (const name of dup.disable) {
     const r = agy
       ? await runCommand(agy.command, ['plugin', 'disable', name], { timeoutMs: 60_000, env, cwd })
       : { code: 1, stdout: '', stderr: 'the Antigravity CLI was not found' };
-    if (r.code === 0) actions.push({ type: 'disable-plugin', name });
+    if (r.code === 0) record({ type: 'disable-plugin', name });
     else failures.push(`could not disable the Antigravity copy of ${name}: ${(r.stderr || r.stdout).trim()}`);
   }
   return { actions, failures };
 }
 
-/** Reverse recorded actions, newest first. A folder the user re-created is never overwritten. */
+/**
+ * Reverse recorded actions, newest first. A folder the user re-created is never overwritten.
+ * `remaining` holds only the actions that could not be undone, for a later try.
+ */
 export async function undoActions({ actions, agy, env, cwd }) {
   const done = [];
   const failures = [];
+  const remaining = [];
   for (const a of [...actions].reverse()) {
     if (a.type === 'move') {
-      if (fs.existsSync(a.from)) {
+      const backupThere = fs.existsSync(a.to);
+      const originalThere = fs.existsSync(a.from);
+      if (!backupThere && originalThere) continue; // already restored by an earlier undo
+      if (originalThere) {
         failures.push(`${a.from} exists again, so its backup ${a.to} was left in place`);
+        remaining.unshift(a);
         continue;
       }
       try {
         moveDir(a.to, a.from);
         done.push(`restored ${a.from}`);
-      } catch (e) { failures.push(`could not restore ${a.from}: ${e.message}`); }
+      } catch (e) {
+        failures.push(`could not restore ${a.from}: ${e.message}`);
+        remaining.unshift(a);
+      }
     } else if (a.type === 'disable-plugin') {
       const r = agy ? await runCommand(agy.command, ['plugin', 'enable', a.name], { timeoutMs: 60_000, env, cwd }) : { code: 1 };
       if (r.code === 0) done.push(`re-enabled the Antigravity copy of ${a.name}`);
-      else failures.push(`could not re-enable the Antigravity copy of ${a.name}`);
+      else {
+        failures.push(`could not re-enable the Antigravity copy of ${a.name}`);
+        remaining.unshift(a);
+      }
     }
   }
-  return { done, failures };
+  return { done, failures, remaining };
 }
