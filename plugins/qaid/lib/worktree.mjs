@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { stateDir } from './platform.mjs';
+import { homeDir } from './platform.mjs';
 
 function git(cwd, args, { allowFail = false } = {}) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
@@ -22,9 +22,17 @@ export function repoRoot(dir) {
   return path.resolve(r.out);
 }
 
+/**
+ * Worktrees stay outside ~/.claude: the guard keeps that folder read-only for Antigravity,
+ * and a task must be free to write in its own worktree.
+ */
+export function worktreesDir(env = process.env) {
+  return env.QAID_WORKTREES || path.join(homeDir(env), '.qaid', 'worktrees');
+}
+
 export function taskPaths(env, repo, id) {
   const key = crypto.createHash('sha1').update(path.resolve(repo)).digest('hex').slice(0, 10);
-  return { dir: path.join(stateDir(env), 'worktrees', `${path.basename(repo)}-${key}`, id), branch: `qaid/${id}` };
+  return { dir: path.join(worktreesDir(env), `${path.basename(repo)}-${key}`, id), branch: `qaid/${id}` };
 }
 
 /** A worktree and branch for the task, outside the repository. An existing one is reused with its work. */

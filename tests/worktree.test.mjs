@@ -89,3 +89,11 @@ test('Gate 0 runs the checks and reports failures, empty changes and files outsi
   assert.match(r.checks[1].output, /boom/);
   assert.deepEqual(r.problems, [`check failed: ${node} -e "console.log('boom'); process.exit(1)"`, 'changed files outside the allowed paths: other.txt']);
 });
+
+test('task worktrees live outside ~/.claude, so the guard never blocks the task itself', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const repo = makeRepo(s);
+  const w = createWorktree({ env: s.env, repo, id: 't9' });
+  assert.ok(path.relative(s.configDir, w.dir).startsWith('..'), `${w.dir} is outside ${s.configDir}`);
+  assert.ok(w.dir.startsWith(path.join(s.home, '.qaid', 'worktrees')));
+});
