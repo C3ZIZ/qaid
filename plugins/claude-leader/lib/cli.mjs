@@ -3,10 +3,13 @@ import path from 'node:path';
 import { stateDir, pluginRoot } from './platform.mjs';
 import { readJson, tryLock, unlock } from './state.mjs';
 import { loadQuota } from './quota.mjs';
-import { refreshQuota } from './refresh.mjs';
+import { refreshQuota, loadConfig } from './refresh.mjs';
 import { usageReport } from './format.mjs';
 import { sessionStart } from './hook.mjs';
 import { renderStatusline, installStatusline, uninstallStatusline } from './statusline.mjs';
+import { runDoctor, formatDoctor } from './doctor.mjs';
+import { resolveAgy, installerCommand } from './locate.mjs';
+import { runCommand } from './proc.mjs';
 
 const HELP = `qaid (قائد): Claude Leader's bridge to Antigravity
 
@@ -71,6 +74,49 @@ export const COMMANDS = {
     // Write synchronously and exit at once: a killed user command must not keep us alive.
     fs.writeSync(1, `${line}\n`);
     process.exit(0);
+  },
+
+  async doctor({ flags, env }) {
+    const report = await runDoctor({ env });
+    out(flags.has('--json') ? JSON.stringify(report, null, 2) : formatDoctor(report));
+    return report.ok ? 0 : 1;
+  },
+
+  async 'install-agy'({ flags, env }) {
+    const existing = resolveAgy({ env, config: loadConfig(env) });
+    if (existing) {
+      out(`The Antigravity CLI is already installed: ${existing.command.join(' ')}`);
+      return 0;
+    }
+    const installer = installerCommand(process.platform);
+    if (!flags.has('--yes')) {
+      out(`This runs the official Antigravity installer:\n  ${installer.display}\nRun again with --yes to continue.`);
+      return 3;
+    }
+    const r = await runCommand(installer.command, [], { timeoutMs: 10 * 60_000, env });
+    if (r.stdout.trim()) out(r.stdout.trim());
+    if (r.stderr.trim()) err(r.stderr.trim());
+    if (r.code !== 0) {
+      err('The installer failed. Run /claude-leader:doctor for details.');
+      return 1;
+    }
+    const after = resolveAgy({ env, config: loadConfig(env) });
+    out(after
+      ? `Installed: ${after.command[0]}. Next, run agy once in a terminal to sign in.`
+      : 'The installer finished, but agy is not in the usual places yet. Open a new terminal, then run /claude-leader:doctor.');
+    return after ? 0 : 1;
+  },
+
+  async 'update-agy'({ env }) {
+    const agy = resolveAgy({ env, config: loadConfig(env) });
+    if (!agy) {
+      err('The Antigravity CLI is not installed. Run: qaid install-agy');
+      return 1;
+    }
+    const r = await runCommand(agy.command, ['update'], { timeoutMs: 5 * 60_000, env });
+    if (r.stdout.trim()) out(r.stdout.trim());
+    if (r.stderr.trim()) err(r.stderr.trim());
+    return r.code === 0 ? 0 : 1;
   },
 };
 
