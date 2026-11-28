@@ -1244,7 +1244,7 @@ test('sync shares the Claude folders, cleans up the copies and proves Antigravit
   assert.equal(fs.existsSync(copy(s, 'alpha')), false);
   assert.ok(agyCalls(s.logFile).some((c) => c.join(' ') === 'plugin disable tools'));
   assert.match(r.stdout, /✓ Antigravity sees all 2 Claude skills, read from Claude's folders/);
-  assert.doesNotMatch(fs.readFileSync(skillsJson(s), 'utf8'), /qaid/);
+  assert.doesNotMatch(fs.readFileSync(skillsJson(s), 'utf8'), /cache[\\/]+qaid[\\/]+qaid/, "Qaid's own skills are never shared");
 });
 
 test('a second sync has nothing left to clean up', (t) => {

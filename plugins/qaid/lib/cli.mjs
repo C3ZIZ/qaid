@@ -10,6 +10,7 @@ import { renderStatusline, installStatusline, uninstallStatusline, shouldRefresh
 import { runDoctor, formatDoctor } from './doctor.mjs';
 import { resolveAgy, installerCommand } from './locate.mjs';
 import { runCommand } from './proc.mjs';
+import { runSync, runUndo, formatSync } from './sync.mjs';
 
 const HELP = `qaid (قائد): lead Antigravity models from Claude Code
 
@@ -20,6 +21,8 @@ Usage:
   qaid doctor [--json]                Check the setup and say how to fix problems
   qaid install-agy [--yes]            Install the Antigravity CLI (asks first)
   qaid update-agy                     Update the Antigravity CLI
+  qaid sync [--dry-run] [--json]      Share Claude's skills with Antigravity and clean up old copies
+  qaid undo                           Reverse everything qaid sync changed
   qaid hook session-start             Run by Claude Code when a session starts
   qaid version                        Print the plugin version`;
 
@@ -108,6 +111,19 @@ export const COMMANDS = {
       ? `Installed: ${after.command[0]}. Next, run agy once in a terminal to sign in.`
       : 'The installer finished, but agy is not in the usual places yet. Open a new terminal, then run /qaid:doctor.');
     return after ? 0 : 1;
+  },
+
+  async sync({ flags, env }) {
+    const report = await runSync({ env, dryRun: flags.has('--dry-run'), verify: !flags.has('--no-verify') });
+    out(flags.has('--json') ? JSON.stringify(report, null, 2) : formatSync(report));
+    return report.failures.length || report.verification?.ok === false ? 1 : 0;
+  },
+
+  async undo({ env }) {
+    const { lines, failures } = await runUndo({ env });
+    out(lines.length ? lines.join('\n') : 'Nothing to undo.');
+    for (const f of failures) err(`! ${f}`);
+    return failures.length ? 1 : 0;
   },
 
   async 'update-agy'({ env }) {

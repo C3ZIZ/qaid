@@ -6,6 +6,8 @@ import { readUsage, recordQuota } from './quota.mjs';
 import { loadConfig } from './refresh.mjs';
 import { readJson } from './state.mjs';
 import { isQaidStatusline } from './statusline.mjs';
+import { collectSources } from './sources.mjs';
+import { desiredEntries, skillsJsonPath } from './agy-config.mjs';
 
 export function findApp({ env = process.env, platform = process.platform, exists = fs.existsSync } = {}) {
   const home = homeDir(env);
@@ -66,6 +68,11 @@ export async function runDoctor({ env = process.env } = {}) {
   add({ id: 'app', ok: true, blocking: false, detail: app ? `Antigravity App: ${app}` : 'Antigravity App: not installed (optional)' });
   const extensions = findIdeExtensions({ env });
   add({ id: 'ide', ok: true, blocking: false, detail: extensions.length ? `IDE extension: ${extensions.map((p) => path.basename(p)).join(', ')}` : 'IDE extension: not installed (optional)' });
+
+  const desired = desiredEntries(collectSources({ env }));
+  const listed = (readJson(skillsJsonPath(env), {})?.entries ?? []).map((e) => e?.path);
+  const shared = desired.length > 0 && desired.every((p) => listed.includes(p));
+  add({ id: 'skills', ok: true, blocking: false, detail: shared ? `Skills: Antigravity reads ${desired.length} Claude folders in place` : 'Skills: not shared with Antigravity yet (run /qaid:setup)' });
 
   const settings = readJson(path.join(claudeConfigDir(env), 'settings.json'), {}) ?? {};
   const statusline = isQaidStatusline(settings.statusLine?.command, env);

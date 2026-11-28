@@ -3,6 +3,7 @@ import { loadQuota, ageMs } from './quota.mjs';
 import { refreshQuota, withRefreshLock, RETRY_MS } from './refresh.mjs';
 import { installLauncher } from './launcher.mjs';
 import { sessionNotice } from './format.mjs';
+import { syncEntries } from './sync.mjs';
 
 const REUSE_MS = 2 * 60_000;
 
@@ -11,6 +12,8 @@ export async function sessionStart({ env = process.env, now = Date.now } = {}) {
   try {
     const dir = stateDir(env);
     installLauncher(dir, pluginRoot());
+    // Follow plugin updates to their new folders. Problems here are reported by /qaid:doctor.
+    try { syncEntries({ env }); } catch { /* left for doctor */ }
     let cache = loadQuota(dir);
     const lastAttempt = Date.parse(cache?.lastAttemptAt ?? '');
     const triedRecently = Number.isFinite(lastAttempt) && now() - lastAttempt < RETRY_MS;
