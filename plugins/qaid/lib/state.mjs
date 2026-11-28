@@ -63,7 +63,10 @@ export function tryLock(file, staleMs) {
       let age;
       try { age = Date.now() - fs.statSync(file).mtimeMs; } catch { continue; }
       if (age <= staleMs) return false;
-      fs.rmSync(file, { force: true });
+      // Rename before removing, so two processes never both break the same stale lock.
+      const stale = `${file}.stale.${process.pid}.${Math.random().toString(36).slice(2)}`;
+      try { fs.renameSync(file, stale); } catch { continue; }
+      fs.rmSync(stale, { force: true });
     }
   }
   return false;
@@ -81,4 +84,10 @@ export function backupText(dir, name, text, now = new Date()) {
   // Backups can hold secrets from settings.json, so only the user may read them.
   fs.writeFileSync(file, text, { mode: 0o600 });
   return file;
+}
+
+/** Mark a lock as just used, so its age measures time since the last attempt. */
+export function touchLock(file) {
+  const now = new Date();
+  try { fs.utimesSync(file, now, now); } catch { fs.writeFileSync(file, String(process.pid)); }
 }

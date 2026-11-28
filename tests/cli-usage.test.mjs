@@ -57,3 +57,26 @@ test('help, version and unknown commands', (t) => {
   assert.equal(qaid(['version'], { env: s.env }).stdout.trim(), pluginVersion());
   assert.equal(qaid(['nope'], { env: s.env }).code, 64);
 });
+
+test('the background refresh skips a fresh reading and keeps its lock as a one-minute timer', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  qaid(['refresh'], { env: s.env });
+  assert.equal(agyCalls(s.logFile).length, 1);
+  assert.ok(fs.existsSync(path.join(s.stateDir, 'refresh.lock')), 'the lock stays as the back-off timer');
+  fs.rmSync(path.join(s.stateDir, 'refresh.lock'));
+  qaid(['refresh'], { env: s.env });
+  assert.equal(agyCalls(s.logFile).length, 1, 'a fresh reading is not read again');
+});
+
+test('an unexpected error prints one line instead of a stack trace', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  fs.mkdirSync(s.configDir, { recursive: true });
+  const file = path.join(s.configDir, 'settings.json');
+  fs.writeFileSync(file, '{}');
+  fs.chmodSync(file, 0o000);
+  t.after(() => { try { fs.chmodSync(file, 0o600); } catch { /* the sandbox is already gone */ } });
+  const r = qaid(['statusline', 'install'], { env: s.env });
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /^qaid statusline: .*EACCES.*Run \/qaid:doctor/);
+  assert.doesNotMatch(r.stderr, /\n\s+at /);
+});

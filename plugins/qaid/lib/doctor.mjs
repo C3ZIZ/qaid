@@ -68,7 +68,7 @@ export async function runDoctor({ env = process.env } = {}) {
   add({ id: 'ide', ok: true, blocking: false, detail: extensions.length ? `IDE extension: ${extensions.map((p) => path.basename(p)).join(', ')}` : 'IDE extension: not installed (optional)' });
 
   const settings = readJson(path.join(claudeConfigDir(env), 'settings.json'), {}) ?? {};
-  const statusline = isQaidStatusline(settings.statusLine?.command);
+  const statusline = isQaidStatusline(settings.statusLine?.command, env);
   add({ id: 'statusline', ok: true, blocking: false, detail: statusline ? 'Status line: installed' : 'Status line: not installed (run /qaid:statusline)' });
 
   return { ok: checks.every((c) => c.ok || !c.blocking), checks };

@@ -72,7 +72,7 @@ test('an unexpected error prints one line instead of a stack trace', { skip: pro
   const file = path.join(s.configDir, 'settings.json');
   fs.writeFileSync(file, '{}');
   fs.chmodSync(file, 0o000);
-  t.after(() => fs.chmodSync(file, 0o600));
+  t.after(() => { try { fs.chmodSync(file, 0o600); } catch { /* the sandbox is already gone */ } });
   const r = qaid(['statusline', 'install'], { env: s.env });
   assert.equal(r.code, 1);
   assert.match(r.stderr, /^qaid statusline: .*EACCES.*Run \/qaid:doctor/);

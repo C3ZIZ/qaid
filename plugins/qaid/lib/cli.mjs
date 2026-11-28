@@ -3,10 +3,10 @@ import path from 'node:path';
 import { stateDir, pluginRoot } from './platform.mjs';
 import { readJson, tryLock, unlock } from './state.mjs';
 import { loadQuota } from './quota.mjs';
-import { refreshQuota, loadConfig } from './refresh.mjs';
+import { refreshQuota, loadConfig, withRefreshLock } from './refresh.mjs';
 import { usageReport } from './format.mjs';
 import { sessionStart } from './hook.mjs';
-import { renderStatusline, installStatusline, uninstallStatusline } from './statusline.mjs';
+import { renderStatusline, installStatusline, uninstallStatusline, shouldRefresh } from './statusline.mjs';
 import { runDoctor, formatDoctor } from './doctor.mjs';
 import { resolveAgy, installerCommand } from './locate.mjs';
 import { runCommand } from './proc.mjs';
@@ -36,9 +36,11 @@ export const COMMANDS = {
   },
 
   async refresh({ env }) {
-    const lock = path.join(stateDir(env), 'refresh.lock');
-    if (!tryLock(lock, 60_000)) return 0;
-    try { await refreshQuota({ env }); } finally { unlock(lock); }
+    await withRefreshLock(env, async () => {
+      // Another refresh may have finished while this one waited to start.
+      if (!shouldRefresh(loadQuota(stateDir(env)))) return;
+      await refreshQuota({ env });
+    });
     return 0;
   },
 
@@ -131,5 +133,10 @@ export async function main(argv, env = process.env) {
     err(`Unknown command: ${first}\n\n${HELP}`);
     return 64;
   }
-  return handler({ args, flags, env });
+  try {
+    return await handler({ args, flags, env });
+  } catch (e) {
+    err(`qaid ${name}: ${e.message}. Run /qaid:doctor for help.`);
+    return 1;
+  }
 }

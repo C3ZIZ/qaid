@@ -79,3 +79,13 @@ test('backups are private to the user', { skip: process.platform === 'win32' }, 
   const file = backupText(tmp(), 'settings.json', '{"env":{"TOKEN":"x"}}');
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 });
+
+test('breaking a stale lock leaves only the new lock behind', () => {
+  const dir = tmp();
+  const file = path.join(dir, 'x.lock');
+  fs.writeFileSync(file, '1');
+  const old = new Date(Date.now() - 120_000);
+  fs.utimesSync(file, old, old);
+  assert.equal(tryLock(file, 60_000), true);
+  assert.deepEqual(fs.readdirSync(dir), ['x.lock']);
+});
