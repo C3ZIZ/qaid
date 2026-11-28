@@ -9,7 +9,7 @@ How changes reach Qaid. This applies to people and AI agents alike.
 3. **Name branches `ft/<topic>` or `hotfix/<topic>`.** Topics are short, lowercase and hyphenated.
 4. **Commit as yourself**, with your global git identity. Set no repository-level identity.
 5. **Credit Claude.** Every commit ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-6. **Verify before every pull request:** `npm run verify` must pass. CI runs it on Ubuntu, macOS and Windows.
+6. **Verify before every pull request:** `npm run verify` must pass. CI runs it on Ubuntu and Windows for every pull request and every merge into `main`; it is kept to two jobs to save CI minutes.
 7. **Merging into `main` is a release.** Only the owner, or someone the owner asked, merges into `main` or tags a release.
 
 ## Commit message

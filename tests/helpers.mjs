@@ -9,6 +9,9 @@ export const pluginDir = path.join(root, 'plugins', 'qaid');
 export const qaidBin = path.join(pluginDir, 'bin', 'qaid.mjs');
 export const fakeAgy = path.join(root, 'tests', 'fixtures', 'fake-agy.mjs');
 
+/** The version in the plugin manifest; it changes with every release. */
+export const pluginVersion = () => JSON.parse(fs.readFileSync(path.join(pluginDir, '.claude-plugin', 'plugin.json'), 'utf8')).version;
+
 /** A throwaway home folder with the fake agy wired in. Keys set to undefined are removed. */
 export function sandbox(extraEnv = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'qaid-'));

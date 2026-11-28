@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { sandbox, qaid, agyCalls, pluginDir, root } from './helpers.mjs';
+import { sandbox, qaid, agyCalls, pluginDir, root, pluginVersion } from './helpers.mjs';
 
 const launcher = (s) => path.join(s.stateDir, 'bin', 'qaid.mjs');
 const runLauncher = (s, args) => spawnSync(process.execPath, [launcher(s), ...args], { env: s.env, encoding: 'utf8' });
@@ -63,7 +63,7 @@ test('the launcher follows the plugin folder to a new version', (t) => {
   const copy = path.join(s.home, 'plugin-v2');
   fs.cpSync(pluginDir, copy, { recursive: true });
   fs.writeFileSync(path.join(s.stateDir, 'plugin-root.txt'), copy);
-  assert.equal(runLauncher(s, ['version']).stdout.trim(), '0.1.0');
+  assert.equal(runLauncher(s, ['version']).stdout.trim(), pluginVersion());
 });
 
 test('the launcher fails gently when the plugin folder is gone', (t) => {

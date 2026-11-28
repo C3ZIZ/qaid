@@ -333,7 +333,7 @@ These follow the git guide in the user's Aziz World repository.
 
 - Unit tests use `node:test` with recorded fixtures for `/usage` (signed in, API key, exhausted), `agy models`, `/skills`, several shapes of `installed_plugins.json`, and Windows paths through `path.win32`.
 - `scripts/verify.mjs` runs the unit tests and lint, and it must pass before every pull request.
-- GitHub Actions runs the same checks on Ubuntu, macOS and Windows.
+- GitHub Actions runs the same checks on Ubuntu and Windows (Node 20), for pull requests and merges into `main` only, to save CI minutes. macOS is covered by local runs.
 - Live tests are opt-in. One set runs only zero-token commands. One smoke test dispatches a tiny task on `gemini-4-hydrogen-low`.
 - Windows is also tested by hand in a Windows VM.
 

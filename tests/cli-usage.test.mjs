@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sandbox, qaid, agyCalls } from './helpers.mjs';
+import { sandbox, qaid, agyCalls, pluginVersion } from './helpers.mjs';
 
 test('usage before any reading says how to start', (t) => {
   const s = sandbox(); t.after(s.cleanup);
@@ -54,6 +54,6 @@ test('refresh does nothing while another refresh holds the lock', (t) => {
 test('help, version and unknown commands', (t) => {
   const s = sandbox(); t.after(s.cleanup);
   assert.match(qaid([], { env: s.env }).stdout, /Usage:/);
-  assert.equal(qaid(['version'], { env: s.env }).stdout.trim(), '0.1.0');
+  assert.equal(qaid(['version'], { env: s.env }).stdout.trim(), pluginVersion());
   assert.equal(qaid(['nope'], { env: s.env }).code, 64);
 });
