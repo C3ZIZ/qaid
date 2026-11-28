@@ -1,0 +1,12 @@
+{
+  "name": "claude-leader",
+  "private": true,
+  "type": "module",
+  "description": "Claude plans and reviews; Antigravity models implement.",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "verify": "node scripts/verify.mjs"
+  }
+}
