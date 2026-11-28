@@ -1,0 +1,55 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const pluginDir = path.join(root, 'plugins', 'claude-leader');
+export const qaidBin = path.join(pluginDir, 'bin', 'qaid.mjs');
+export const fakeAgy = path.join(root, 'tests', 'fixtures', 'fake-agy.mjs');
+
+/** A throwaway home folder with the fake agy wired in. Keys set to undefined are removed. */
+export function sandbox(extraEnv = {}) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'qaid-'));
+  const logFile = path.join(home, 'agy-calls.log');
+  const env = {
+    ...process.env,
+    CLAUDE_LEADER_FAKE_HOME: home,
+    CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
+    CLAUDE_LEADER_HOME: path.join(home, '.claude', 'claude-leader'),
+    LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
+    CLAUDE_LEADER_AGY_CMD: JSON.stringify([process.execPath, fakeAgy]),
+    FAKE_AGY_MODE: 'account',
+    FAKE_AGY_LOG: logFile,
+    ...extraEnv,
+  };
+  for (const [key, value] of Object.entries(env)) if (value === undefined) delete env[key];
+  return {
+    home,
+    env,
+    logFile,
+    stateDir: env.CLAUDE_LEADER_HOME,
+    configDir: env.CLAUDE_CONFIG_DIR,
+    cleanup: () => fs.rmSync(home, { recursive: true, force: true }),
+  };
+}
+
+export function qaid(args, { env, input } = {}) {
+  const r = spawnSync(process.execPath, [qaidBin, ...args], { env, input, encoding: 'utf8', timeout: 30_000 });
+  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+}
+
+export function agyCalls(logFile) {
+  if (!fs.existsSync(logFile)) return [];
+  return fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+}
+
+export async function waitFor(fn, timeoutMs = 5000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    if (fn()) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return fn();
+}
