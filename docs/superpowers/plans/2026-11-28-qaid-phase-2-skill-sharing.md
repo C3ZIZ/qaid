@@ -19,6 +19,12 @@
 5. A plugin's `plugin.json` may declare extra skill folders (`ui-ux-pro-max` declares `"skills": "./.claude/skills/"`). The default `skills/` folder also counts.
 6. **The App (item 3) could not be checked**, because it is not installed here. Its link fallback moves to phase 5 (hardening), and `doctor` already reports when the App is present.
 
+## Found during the live run, after the final review
+
+- Entries whose path contains a `plugins` folder get path-shaped names. Plugin skills folders are therefore listed through links in `~/.claude/qaid/skill-links/` (`lib/links.mjs`).
+- Disabled imported plugins still claim their skill names, so their folders move into the backup too (`movePlugins` in `lib/duplicates.mjs`).
+- Both changes have their own tests (`tests/links.test.mjs`, and the imported-plugin test in `tests/duplicates.test.mjs`). The live check then reported all 91 skills read from Claude's folders.
+
 ## Global Constraints
 
 - Everything from the phase 1 plan's Global Constraints still applies: Node 20+, no dependencies, no shell for `agy`, state in `stateDir()`, the sandbox in tests, commit format and credit line.
