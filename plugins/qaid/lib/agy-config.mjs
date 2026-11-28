@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { homeDir, stateDir } from './platform.mjs';
 import { readJson, readText, writeJsonAtomic } from './state.mjs';
+import { linkPaths } from './links.mjs';
 
 export const geminiDir = (env = process.env) => path.join(homeDir(env), '.gemini');
 export const agentsSkillsDir = (env = process.env) => path.join(homeDir(env), '.agents', 'skills');
@@ -16,9 +17,9 @@ function samePath(a, b) {
   return norm(a) === norm(b);
 }
 
-/** The folders Antigravity should read: the user's skills folder and each plugin's skills folders. */
-export function desiredEntries(sources) {
-  return [sources.userSkillsDir, ...sources.plugins.flatMap((p) => p.skillDirs)].filter(Boolean);
+/** The folders Antigravity should read: the user's skills folder, and a link to each plugin skills folder. */
+export function desiredEntries(sources, env = process.env) {
+  return [sources.userSkillsDir, ...linkPaths(env, sources.plugins)].filter(Boolean);
 }
 
 export function loadSyncState(env = process.env) {

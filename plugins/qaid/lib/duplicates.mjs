@@ -68,10 +68,14 @@ export function findDuplicates({ env = process.env, sources, index, agyPlugins =
   const claudePlugins = new Set(sources.plugins.map((p) => p.name));
   const imports = readJson(path.join(geminiDir(env), 'config', 'import_manifest.json'), {})?.imports ?? [];
   const imported = new Set(imports.filter((i) => i?.source === 'claude-code').map((i) => i.name));
-  const disable = (agyPlugins ?? [])
-    .filter((p) => p && p.enabled && imported.has(p.name) && claudePlugins.has(p.name))
-    .map((p) => p.name)
-    .sort();
+  const copiesOfClaude = (agyPlugins ?? []).filter((p) => p && imported.has(p.name) && claudePlugins.has(p.name));
+  const disable = copiesOfClaude.filter((p) => p.enabled).map((p) => p.name).sort();
+  // Disabled plugins still claim their skill names, so their folders move into the backup too.
+  const pluginsDir = path.join(geminiDir(env), 'config', 'plugins');
+  const movePlugins = copiesOfClaude
+    .filter((p) => typeof p.path === 'string' && isInside(path.resolve(p.path), pluginsDir) && path.resolve(p.path) !== pluginsDir && fs.existsSync(p.path))
+    .map((p) => ({ name: p.name, from: path.resolve(p.path) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const move = [];
   const copies = path.join(geminiDir(env), 'skills');
   const roots = protectedRoots(env);
@@ -90,10 +94,10 @@ export function findDuplicates({ env = process.env, sources, index, agyPlugins =
     const p = path.join(agentsSkillsDir(env), name);
     if (index.has(name) && !sameSkill(p, index.get(name))) differ.push({ name, path: p });
   }
-  return { disable, move, differ };
+  return { disable, move, movePlugins, differ };
 }
 
-export const hasWork = (dup) => Boolean(dup && (dup.disable.length || dup.move.length));
+export const hasWork = (dup) => Boolean(dup && (dup.disable.length || dup.move.length || dup.movePlugins?.length));
 
 /** Move a folder. Across disks it is copied first; a failed removal afterwards is returned, not thrown. */
 function moveDir(from, to) {
@@ -131,6 +135,14 @@ export async function applyDuplicates({ dup, agy, env, cwd, backupRoot, onAction
       : { code: 1, stdout: '', stderr: 'the Antigravity CLI was not found' };
     if (r.code === 0) record({ type: 'disable-plugin', name });
     else failures.push(`could not disable the Antigravity copy of ${name}: ${(r.stderr || r.stdout).trim()}`);
+  }
+  for (const m of dup.movePlugins ?? []) {
+    const to = path.join(backupRoot, 'gemini-plugins', m.name);
+    try {
+      const leftover = moveDir(m.from, to);
+      record({ type: 'move', from: m.from, to });
+      if (leftover) failures.push(leftover);
+    } catch (e) { failures.push(`could not move ${m.from}: ${e.message}`); }
   }
   return { actions, failures };
 }

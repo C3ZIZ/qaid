@@ -109,3 +109,20 @@ test('a move from inside Claude or ~/.agents is always refused', async (t) => {
   assert.match(failures[0], /refused to move .* inside Claude/);
   assert.ok(fs.existsSync(path.join(s.configDir, 'skills', 'alpha', 'SKILL.md')));
 });
+
+test('imported plugin folders are moved into the backup too, because disabled plugins still claim their skill names', async (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const { sources, index } = setup(s);
+  const importedDir = path.join(s.home, '.gemini', 'config', 'plugins', 'tools');
+  addSkill(path.join(importedDir, 'skills'), 'tool-skill', 'imported copy');
+  const listed = [{ name: 'tools', enabled: false, path: importedDir }, { name: 'elsewhere', enabled: false, path: path.join(s.home, 'not-gemini', 'x') }];
+  const dup = findDuplicates({ env: s.env, sources, index, agyPlugins: listed });
+  assert.deepEqual(dup.disable, []);
+  assert.deepEqual(dup.movePlugins, [{ name: 'tools', from: importedDir }]);
+  const backupRoot = path.join(s.stateDir, 'backups', 'p');
+  const { actions } = await applyDuplicates({ dup, agy, env: s.env, backupRoot });
+  assert.equal(fs.existsSync(importedDir), false);
+  assert.ok(fs.existsSync(path.join(backupRoot, 'gemini-plugins', 'tools', 'skills', 'tool-skill', 'SKILL.md')));
+  await undoActions({ actions, agy, env: s.env });
+  assert.ok(fs.existsSync(path.join(importedDir, 'skills', 'tool-skill', 'SKILL.md')));
+});

@@ -34,7 +34,8 @@ test('sync shares the Claude folders, cleans up the copies and proves Antigravit
   const { s, pluginPath } = setup(); t.after(s.cleanup);
   const r = qaid(['sync'], { env: s.env });
   assert.equal(r.code, 0, r.stdout + r.stderr);
-  assert.deepEqual(readEntries(s), [path.join(s.configDir, 'skills'), path.join(pluginPath, 'skills')]);
+  assert.deepEqual(readEntries(s), [path.join(s.configDir, 'skills'), path.join(s.stateDir, 'skill-links', 'tools')]);
+  assert.equal(fs.realpathSync(path.join(s.stateDir, 'skill-links', 'tools')), fs.realpathSync(path.join(pluginPath, 'skills')));
   assert.equal(fs.existsSync(copy(s, 'alpha')), false);
   assert.ok(agyCalls(s.logFile).some((c) => c.join(' ') === 'plugin disable tools'));
   assert.match(r.stdout, /✓ Antigravity sees all 2 Claude skills, read from Claude's folders/);
@@ -57,6 +58,7 @@ test('undo restores the copies, re-enables the imported plugin and removes the s
   assert.match(fs.readFileSync(path.join(copy(s, 'alpha'), 'SKILL.md'), 'utf8'), /old copy/);
   assert.ok(agyCalls(s.logFile).some((c) => c.join(' ') === 'plugin enable tools'));
   assert.equal(fs.existsSync(skillsJson(s)), false);
+  assert.equal(fs.existsSync(path.join(s.stateDir, 'skill-links')), false);
   assert.match(qaid(['undo'], { env: s.env }).stdout, /Nothing to undo/);
 });
 
@@ -85,7 +87,8 @@ test('after setup, each session start follows a plugin update to its new folder,
   addSkill(path.join(s.home, '.gemini', 'skills'), 'alpha', 'a new copy');
   const updated = addPlugin(s.configDir, 'tools@market', { version: '2.0.0', skills: ['tool-skill'] });
   qaid(['hook', 'session-start'], { env: s.env });
-  assert.deepEqual(readEntries(s), [path.join(s.configDir, 'skills'), path.join(updated, 'skills')]);
+  assert.deepEqual(readEntries(s), [path.join(s.configDir, 'skills'), path.join(s.stateDir, 'skill-links', 'tools')]);
+  assert.equal(fs.realpathSync(path.join(s.stateDir, 'skill-links', 'tools')), fs.realpathSync(path.join(updated, 'skills')));
   assert.ok(fs.existsSync(copy(s, 'alpha')), 'the hook never moves copies');
   assert.ok(!agyCalls(s.logFile).slice(callsAfterSync).some((c) => c[0] === 'plugin'), 'the hook never changes plugins');
 });

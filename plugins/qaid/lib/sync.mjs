@@ -7,6 +7,7 @@ import { collectSources, claudeSkillIndex, skillNames } from './sources.mjs';
 import { desiredEntries, writeSkillsConfig, removeOwnedEntries, loadSyncState, saveSyncState, geminiDir } from './agy-config.mjs';
 import { findDuplicates, applyDuplicates, undoActions, listAgyPlugins, hasWork } from './duplicates.mjs';
 import { listAgySkills, checkSkills } from './verify-skills.mjs';
+import { ensureLinks, removeLinks } from './links.mjs';
 
 /** Share Claude's skills with Antigravity, clean up old copies, and check the result. */
 export async function runSync({ env = process.env, dryRun = false, verify = true, now = new Date() } = {}) {
@@ -16,13 +17,14 @@ export async function runSync({ env = process.env, dryRun = false, verify = true
   if (!agy && !dryRun) throw new Error('the Antigravity CLI was not found, so nothing was changed. Run /qaid:doctor first');
   const sources = collectSources({ env });
   const index = claudeSkillIndex(sources);
-  const desired = desiredEntries(sources);
-  const clashes = nameClashes(desired);
+  const desired = desiredEntries(sources, env);
+  const clashes = nameClashes([sources.userSkillsDir, ...sources.plugins.flatMap((p) => p.skillDirs)].filter(Boolean));
   const agyPlugins = await listAgyPlugins(agy, { env, cwd: dir });
   const duplicates = findDuplicates({ env, sources, index, agyPlugins });
   const report = { dryRun, agyFound: Boolean(agy), sources, desired, skillCount: index.size, clashes: [...clashes], duplicates, skillsJson: null, actions: [], failures: [], verification: null };
   if (agy && agyPlugins === null) report.failures.push("could not list Antigravity's plugins, so imported copies were not checked or disabled");
   if (dryRun) return report;
+  ensureLinks(env, sources.plugins);
   report.skillsJson = writeSkillsConfig({ env, desired });
   saveSyncState(env, { ...loadSyncState(env), shared: true });
   if (hasWork(duplicates)) {
@@ -66,7 +68,9 @@ function nameClashes(dirs) {
  */
 export function syncEntries({ env = process.env } = {}) {
   if (!fs.existsSync(geminiDir(env)) || !loadSyncState(env).shared) return null;
-  return writeSkillsConfig({ env, desired: desiredEntries(collectSources({ env })) });
+  const sources = collectSources({ env });
+  ensureLinks(env, sources.plugins);
+  return writeSkillsConfig({ env, desired: desiredEntries(sources, env) });
 }
 
 /** Reverse every recorded cleanup and remove Qaid's entries from skills.json. */
@@ -89,6 +93,7 @@ export async function runUndo({ env = process.env } = {}) {
     const removed = removeOwnedEntries({ env });
     if (removed.changed) lines.push(`removed Qaid's entries from ${removed.file}`);
   } catch (e) { failures.push(e.message); }
+  removeLinks(env);
   return { lines, failures };
 }
 
@@ -100,10 +105,13 @@ export function formatSync(r) {
     lines.push(`Would point Antigravity at ${r.desired.length} Claude folders in ~/.gemini/config/skills.json`);
     if (d.move.length) lines.push(`Would move ${d.move.length} old copies out of ~/.gemini/skills into a backup: ${d.move.map((m) => m.name).join(', ')}`);
     if (d.disable.length) lines.push(`Would disable ${d.disable.length} plugins Antigravity imported as copies: ${d.disable.join(', ')}`);
+    if (d.movePlugins?.length) lines.push(`Would move ${d.movePlugins.length} imported plugin copies out of ~/.gemini/config/plugins into the backup: ${d.movePlugins.map((m) => m.name).join(', ')}`);
     if (!hasWork(d)) lines.push('No old copies to clean up');
   } else {
     if (r.skillsJson) lines.push(r.skillsJson.changed ? `Updated ${r.skillsJson.file}` : `${r.skillsJson.file} was already current`);
     const moved = r.actions.filter((a) => a.type === 'move');
+    const movedPlugins = moved.filter((a) => a.to.includes(`${path.sep}gemini-plugins${path.sep}`));
+    if (movedPlugins.length) lines.push(`Moved ${movedPlugins.length} imported plugin copies into the backup: ${movedPlugins.map((a) => path.basename(a.from)).join(', ')}`);
     const disabled = r.actions.filter((a) => a.type === 'disable-plugin');
     if (moved.length) lines.push(`Moved ${moved.length} old copies into ${path.dirname(path.dirname(moved[0].to))}`);
     if (disabled.length) lines.push(`Disabled the Antigravity copies of: ${disabled.map((a) => a.name).join(', ')}`);

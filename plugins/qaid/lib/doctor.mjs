@@ -69,7 +69,7 @@ export async function runDoctor({ env = process.env } = {}) {
   const extensions = findIdeExtensions({ env });
   add({ id: 'ide', ok: true, blocking: false, detail: extensions.length ? `IDE extension: ${extensions.map((p) => path.basename(p)).join(', ')}` : 'IDE extension: not installed (optional)' });
 
-  const desired = desiredEntries(collectSources({ env }));
+  const desired = desiredEntries(collectSources({ env }), env);
   const listed = (readJson(skillsJsonPath(env), {})?.entries ?? []).map((e) => e?.path);
   const shared = loadSyncState(env).shared && desired.length > 0 && desired.every((p) => listed.includes(p));
   add({ id: 'skills', ok: true, blocking: false, detail: shared ? `Skills: Antigravity reads ${desired.length} Claude folders in place` : 'Skills: not shared with Antigravity yet (run /qaid:setup)' });
