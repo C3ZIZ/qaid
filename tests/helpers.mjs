@@ -39,7 +39,8 @@ export function sandbox(extraEnv = {}) {
 }
 
 export function qaid(args, { env, input } = {}) {
-  const r = spawnSync(process.execPath, [qaidBin, ...args], { env, input, encoding: 'utf8', timeout: 30_000 });
+  // A stuck run is killed outright, so it fails fast instead of holding the suite for minutes.
+  const r = spawnSync(process.execPath, [qaidBin, ...args], { env, input, encoding: 'utf8', timeout: 20_000, killSignal: 'SIGKILL' });
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
