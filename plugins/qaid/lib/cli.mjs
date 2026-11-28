@@ -11,6 +11,9 @@ import { runDoctor, formatDoctor } from './doctor.mjs';
 import { resolveAgy, installerCommand } from './locate.mjs';
 import { runCommand } from './proc.mjs';
 import { runSync, runUndo, formatSync } from './sync.mjs';
+import { guardDecision } from './guard.mjs';
+import { dispatch, fix, accept, discard, preflight, routeOnly } from './dispatch.mjs';
+import { currentModels } from './models.mjs';
 
 const HELP = `qaid (قائد): lead Antigravity models from Claude Code
 
@@ -23,6 +26,12 @@ Usage:
   qaid update-agy                     Update the Antigravity CLI
   qaid sync [--dry-run] [--json]      Share Claude's skills with Antigravity and clean up old copies
   qaid undo                           Reverse everything qaid sync changed
+  qaid preflight                      Check that tasks can be dispatched (JSON)
+  qaid route --task <file>            Show the model a task would get (JSON)
+  qaid dispatch --task <file> --brief <file> [--repo <dir>]   Run a task on Antigravity (JSON)
+  qaid fix --id <id> --notes <file> [--repo <dir>]            Send Claude's review notes to the task (JSON)
+  qaid accept --id <id> --message <file> [--repo <dir>]       Squash the task into one commit (JSON)
+  qaid discard --id <id> [--repo <dir>]                       Remove the task's worktree and branch (JSON)
   qaid hook session-start             Run by Claude Code when a session starts
   qaid version                        Print the plugin version`;
 
@@ -113,6 +122,52 @@ export const COMMANDS = {
     return after ? 0 : 1;
   },
 
+  async preflight({ env }) {
+    const r = await preflight({ env });
+    out(JSON.stringify(r, null, 2));
+    return r.ok ? 0 : 1;
+  },
+
+  async route({ argv, env }) {
+    const task = JSON.parse(fs.readFileSync(option(argv, '--task'), 'utf8'));
+    const quota = loadQuota(stateDir(env));
+    const models = await currentModels({ agy: resolveAgy({ env, config: loadConfig(env) }), env, dir: stateDir(env) });
+    out(JSON.stringify(routeOnly({ env, task, quota, models }), null, 2));
+    return 0;
+  },
+
+  async dispatch({ argv, env }) {
+    const task = JSON.parse(fs.readFileSync(option(argv, '--task'), 'utf8'));
+    const brief = fs.readFileSync(option(argv, '--brief'), 'utf8');
+    const r = await dispatch({ env, repo: option(argv, '--repo', process.cwd()), task, brief });
+    out(JSON.stringify(r, null, 2));
+    return r.status === 'failed' ? 1 : 0;
+  },
+
+  async fix({ argv, env }) {
+    const r = await fix({ env, repo: option(argv, '--repo', process.cwd()), id: option(argv, '--id'), notes: fs.readFileSync(option(argv, '--notes'), 'utf8') });
+    out(JSON.stringify(r, null, 2));
+    return 0;
+  },
+
+  async accept({ argv, env }) {
+    out(JSON.stringify(accept({ env, repo: option(argv, '--repo', process.cwd()), id: option(argv, '--id'), message: fs.readFileSync(option(argv, '--message'), 'utf8').trim() }), null, 2));
+    return 0;
+  },
+
+  async discard({ argv, env }) {
+    out(JSON.stringify(discard({ env, repo: option(argv, '--repo', process.cwd()), id: option(argv, '--id') }), null, 2));
+    return 0;
+  },
+
+  async guard({ env }) {
+    let input = null;
+    try { input = JSON.parse(fs.readFileSync(0, 'utf8')); } catch { /* not a hook payload */ }
+    const decision = input ? guardDecision(input, env) : null;
+    if (decision) out(JSON.stringify(decision));
+    return 0;
+  },
+
   async sync({ flags, env }) {
     const report = await runSync({ env, dryRun: flags.has('--dry-run'), verify: !flags.has('--no-verify') });
     out(flags.has('--json') ? JSON.stringify(report, null, 2) : formatSync(report));
@@ -139,6 +194,27 @@ export const COMMANDS = {
   },
 };
 
+// Task commands always print one JSON object, because Claude reads it, even when they fail.
+for (const name of ['dispatch', 'fix', 'accept', 'discard']) {
+  const run = COMMANDS[name];
+  COMMANDS[name] = async (ctx) => {
+    try { return await run(ctx); }
+    catch (e) {
+      const i = ctx.argv.indexOf('--id');
+      out(JSON.stringify({ status: 'failed', error: e.message, id: i >= 0 ? ctx.argv[i + 1] : null }, null, 2));
+      return 1;
+    }
+  };
+}
+
+/** The value after a --flag, or the fallback; a missing required value is an error. */
+function option(argv, name, fallback) {
+  const i = argv.indexOf(name);
+  if (i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--')) return argv[i + 1];
+  if (fallback !== undefined) return fallback;
+  throw new Error(`${name} <value> is required`);
+}
+
 export async function main(argv, env = process.env) {
   const [first = 'help', ...rest] = argv;
   const name = ALIASES[first] ?? first;
@@ -150,7 +226,7 @@ export async function main(argv, env = process.env) {
     return 64;
   }
   try {
-    return await handler({ args, flags, env });
+    return await handler({ args, flags, env, argv: rest });
   } catch (e) {
     err(`qaid ${name}: ${e.message}. Run /qaid:doctor for help.`);
     return 1;
