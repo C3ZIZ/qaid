@@ -73,3 +73,29 @@ test('the ledger gives a median cost once a model and size have three records', 
   assert.equal(estimate(readLedger(s.stateDir), 'm', 'M'), 0.03);
   assert.equal(estimate(readLedger(s.stateDir), 'm', 'S'), null);
 });
+
+test('the guard checks working folders, relative paths, cd tricks and case, and allows harmless reads', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const env = { ...s.env, QAID_DISPATCH: '1' };
+  const cmd = (CommandLine, extra = {}) => ({ toolCall: { name: 'run_command', args: { CommandLine, ...extra } }, cwd: path.join(s.home, 'work') });
+  assert.equal(guardDecision(cmd('rm -rf skills', { Cwd: s.configDir }), env)?.decision, 'deny');
+  assert.equal(guardDecision(cmd('cd ~ && rm -rf .claude/skills'), env)?.decision, 'deny');
+  assert.equal(guardDecision(cmd(`python3 -c "open('${s.configDir}/x','w')"`), env)?.decision, 'deny');
+  assert.equal(guardDecision(cmd('ls ~/.claude/skills 2>/dev/null'), env), null);
+  assert.equal(guardDecision(cmd('cat ~/.claude/skills/x/SKILL.md && git status'), env), null);
+  const write = (args) => ({ toolCall: { name: 'write_file', args }, cwd: path.join(s.home, 'work') });
+  assert.equal(guardDecision(write({ Path: path.join(s.home, 'work', 'notes.md'), Content: '~/.claude/skills is read-only' }), env), null);
+  assert.equal(guardDecision(write({ Path: '../.claude/x' }), env)?.decision, 'deny');
+  assert.equal(guardDecision(write({ Path: path.join(s.home, '.ssh', 'id_ed25519') }), env)?.decision, 'deny');
+  if (process.platform === 'darwin' || process.platform === 'win32') {
+    assert.equal(guardDecision(write({ Path: path.join(s.home, '.Claude', 'x') }), env)?.decision, 'deny');
+  }
+});
+
+test('writes into the main checkout outside the task worktree are denied', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const repo = path.join(s.home, 'project');
+  const env = { ...s.env, QAID_DISPATCH: '1', QAID_REPO: repo, QAID_WORKTREE: path.join(s.home, '.qaid', 'worktrees', 'p', 't1') };
+  assert.equal(guardDecision({ toolCall: { name: 'write_file', args: { Path: path.join(repo, 'a.txt') } } }, env)?.decision, 'deny');
+  assert.equal(guardDecision({ toolCall: { name: 'write_file', args: { Path: path.join(env.QAID_WORKTREE, 'a.txt') } } }, env), null);
+});

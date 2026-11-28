@@ -8,6 +8,7 @@ import { desiredEntries, writeSkillsConfig, removeOwnedEntries, loadSyncState, s
 import { findDuplicates, applyDuplicates, undoActions, listAgyPlugins, hasWork } from './duplicates.mjs';
 import { listAgySkills, checkSkills } from './verify-skills.mjs';
 import { ensureLinks, removeLinks } from './links.mjs';
+import { removeGuard } from './guard.mjs';
 
 /** Share Claude's skills with Antigravity, clean up old copies, and check the result. */
 export async function runSync({ env = process.env, dryRun = false, verify = true, now = new Date() } = {}) {
@@ -94,6 +95,7 @@ export async function runUndo({ env = process.env } = {}) {
     if (removed.changed) lines.push(`removed Qaid's entries from ${removed.file}`);
   } catch (e) { failures.push(e.message); }
   removeLinks(env);
+  removeGuard(env);
   return { lines, failures };
 }
 

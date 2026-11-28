@@ -194,6 +194,19 @@ export const COMMANDS = {
   },
 };
 
+// Task commands always print one JSON object, because Claude reads it, even when they fail.
+for (const name of ['dispatch', 'fix', 'accept', 'discard']) {
+  const run = COMMANDS[name];
+  COMMANDS[name] = async (ctx) => {
+    try { return await run(ctx); }
+    catch (e) {
+      const i = ctx.argv.indexOf('--id');
+      out(JSON.stringify({ status: 'failed', error: e.message, id: i >= 0 ? ctx.argv[i + 1] : null }, null, 2));
+      return 1;
+    }
+  };
+}
+
 /** The value after a --flag, or the fallback; a missing required value is an error. */
 function option(argv, name, fallback) {
   const i = argv.indexOf(name);

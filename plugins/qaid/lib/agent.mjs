@@ -5,7 +5,8 @@ import { runCommand } from './proc.mjs';
 export const schemaPath = (name) => path.join(pluginRoot(), 'schemas', `${name}.schema.json`);
 
 const firstLine = (text) => String(text ?? '').split(/\r?\n/).map((s) => s.trim()).find(Boolean) ?? '';
-const QUOTA = /quota|exhausted|rate limit|prepaid|insufficient/i;
+const QUOTA = /quota|exhausted|prepaid balance|out of credits/i;
+const TIMEOUT = /timed? ?out|timeout|deadline/i;
 
 /** Run one Antigravity turn. The brief goes on stdin, so long briefs work on every system. */
 export async function runAgent({ agy, model, prompt, cwd, env = process.env, timeoutMs, schemaFile, conversationId, skipPermissions = false }) {
@@ -24,7 +25,8 @@ export async function runAgent({ agy, model, prompt, cwd, env = process.env, tim
   const cid = top.conversation_id || conversationId;
   if (top.status !== 'SUCCESS') {
     const error = firstLine(top.error ?? top.response) || `agy reported ${top.status}`;
-    return { ok: false, kind: QUOTA.test(error) ? 'quota' : 'error', error, conversationId: cid };
+    const kind = QUOTA.test(error) ? 'quota' : (TIMEOUT.test(error) && cid ? 'timeout' : 'error');
+    return { ok: false, kind, error, conversationId: cid };
   }
   return { ok: true, conversationId: cid, response: top.response ?? '', report: top.structured_output ?? null, usage: top.usage ?? {} };
 }

@@ -50,6 +50,11 @@ if (args[0] === '-p' && args[1] === '/usage') {
   const mode = process.env.FAKE_AGY_TASK || 'write';
   if (mode === 'crash') process.exit(3);
   if (mode === 'write') fs.appendFileSync(path.join(process.cwd(), 'fake-change.txt'), `${model}\n`);
+  if (mode === 'main-write') fs.appendFileSync(process.env.FAKE_AGY_MAIN_FILE, 'written outside the worktree\n');
+  if (mode === 'blocked') {
+    console.log(JSON.stringify({ conversation_id: conversation, status: 'SUCCESS', response: 'blocked', structured_output: { status: 'blocked', summary: 'cannot continue: the API key is missing', files_changed: [], tests_run: [], concerns: [] }, usage }));
+    process.exit(0);
+  }
   console.log(JSON.stringify({ conversation_id: conversation, status: 'SUCCESS', response: 'done', structured_output: { status: 'done', summary: 'fake work', files_changed: ['fake-change.txt'], tests_run: [], concerns: [] }, usage }));
   process.exit(0);
 } else if (args[0] === 'models') {

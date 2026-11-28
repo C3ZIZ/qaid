@@ -97,3 +97,17 @@ test('task worktrees live outside ~/.claude, so the guard never blocks the task 
   assert.ok(path.relative(s.configDir, w.dir).startsWith('..'), `${w.dir} is outside ${s.configDir}`);
   assert.ok(w.dir.startsWith(path.join(s.home, '.qaid', 'worktrees')));
 });
+
+test('a rename out of the allowed paths is reported as both paths', async (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const repo = makeRepo(s);
+  fs.mkdirSync(path.join(repo, 'lib'));
+  fs.writeFileSync(path.join(repo, 'lib', 'config.js'), 'x\n'.repeat(20));
+  git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'lib');
+  const w = createWorktree({ env: s.env, repo, id: 't8' });
+  fs.mkdirSync(path.join(w.dir, 'src'));
+  fs.renameSync(path.join(w.dir, 'lib', 'config.js'), path.join(w.dir, 'src', 'config.js'));
+  const r = await gate0({ dir: w.dir, base: w.base, allow: ['src/**'], env: s.env });
+  assert.deepEqual(r.files, ['lib/config.js', 'src/config.js']);
+  assert.ok(r.problems.includes('changed files outside the allowed paths: lib/config.js'));
+});
