@@ -4,6 +4,7 @@ import { readJson, tryLock, unlock } from './state.mjs';
 import { loadQuota } from './quota.mjs';
 import { refreshQuota } from './refresh.mjs';
 import { usageReport } from './format.mjs';
+import { sessionStart } from './hook.mjs';
 
 const HELP = `qaid (قائد): Claude Leader's bridge to Antigravity
 
@@ -44,6 +45,15 @@ export const COMMANDS = {
 
   async help() {
     out(HELP);
+    return 0;
+  },
+
+  async hook({ args, env }) {
+    if (args[0] !== 'session-start') {
+      err('Unknown hook. Use: qaid hook session-start');
+      return 64;
+    }
+    out(JSON.stringify(await sessionStart({ env })));
     return 0;
   },
 };
