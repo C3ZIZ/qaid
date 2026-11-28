@@ -38,4 +38,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## Releases
 
-Every merge into `main` is a release. Branches merge with a merge commit, never a squash or a rebase. The merge commit is then tagged `vYY.MM.DD.HH.MM` in Riyadh time, and a GitHub Release is published with the merge commit's message as its notes. Tags are never moved or deleted.
+Every merge into `main` is a release. Tags are never moved or deleted.
+
+1. On the branch, as the last commit before merging: `node scripts/release.mjs prepare`. It sets the plugin version to the release time, so Claude Code offers the release as an update.
+2. Merge the pull request with a merge commit, never a squash or a rebase. The merge commit's message is the pull request's title and body.
+3. On an up-to-date `main`: `node scripts/release.mjs publish --dry-run`, then `node scripts/release.mjs publish`. It tags the merge commit `vYY.MM.DD.HH.MM` in Riyadh time and publishes its GitHub Release with the merge commit's message as the notes.

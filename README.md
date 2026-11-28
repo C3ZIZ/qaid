@@ -16,11 +16,15 @@ Qaid is a Claude Code plugin. It lets Claude Opus act as the leader of your Anti
 Requires Claude Code and Node.js 20 or newer.
 
 ```text
-/plugin marketplace add <owner>/qaid
+/plugin marketplace add C3ZIZ/qaid
 /plugin install qaid@qaid
 ```
 
 Start a new session, then run `/qaid:doctor` and `/qaid:statusline`.
+
+## Updates
+
+Each release is a GitHub Release named after its time in Riyadh, for example `26.11.28.19.39`. Turn on auto-update for the `qaid` marketplace in `/plugin`, or run `/plugin marketplace update qaid` followed by `/plugin update qaid@qaid`.
 
 ## Privacy
 
