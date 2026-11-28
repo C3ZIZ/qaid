@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "verdict": { "type": "string", "enum": ["approve", "changes"] },
+    "summary": { "type": "string" },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": { "type": "string", "enum": ["critical", "important", "minor"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "fix": { "type": "string" }
+        },
+        "required": ["severity", "file", "fix"]
+      }
+    }
+  },
+  "required": ["verdict", "summary", "issues"]
+}

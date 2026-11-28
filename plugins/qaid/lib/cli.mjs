@@ -11,6 +11,7 @@ import { runDoctor, formatDoctor } from './doctor.mjs';
 import { resolveAgy, installerCommand } from './locate.mjs';
 import { runCommand } from './proc.mjs';
 import { runSync, runUndo, formatSync } from './sync.mjs';
+import { guardDecision } from './guard.mjs';
 
 const HELP = `qaid (قائد): lead Antigravity models from Claude Code
 
@@ -111,6 +112,14 @@ export const COMMANDS = {
       ? `Installed: ${after.command[0]}. Next, run agy once in a terminal to sign in.`
       : 'The installer finished, but agy is not in the usual places yet. Open a new terminal, then run /qaid:doctor.');
     return after ? 0 : 1;
+  },
+
+  async guard({ env }) {
+    let input = null;
+    try { input = JSON.parse(fs.readFileSync(0, 'utf8')); } catch { /* not a hook payload */ }
+    const decision = input ? guardDecision(input, env) : null;
+    if (decision) out(JSON.stringify(decision));
+    return 0;
   },
 
   async sync({ flags, env }) {
