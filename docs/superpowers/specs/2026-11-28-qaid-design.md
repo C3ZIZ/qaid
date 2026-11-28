@@ -314,12 +314,12 @@ All four places read the same cached snapshot.
 
 These follow the git guide in the user's Aziz World repository.
 
-- `main` is always the latest release, and `dev` is where work comes together. Nobody pushes to either. Changes arrive through pull requests titled `Merging <source> into <target>`.
-- Features branch as `ft/<topic>` from `dev`, and hotfixes as `hotfix/<topic>` from `main`. Topics are short, lowercase and hyphenated.
+- `main` is always the latest release, and there is no `dev` branch. Nobody pushes to `main`. Changes arrive through pull requests titled `Merging <source> into main`.
+- Features branch as `ft/<topic>` and hotfixes as `hotfix/<topic>`, both from `main`. Topics are short, lowercase and hyphenated.
 - Commits use the author's global git identity. The repository sets no identity of its own.
 - Commit and pull request messages open with a 1–4 sentence summary, followed by **Features:** and **Fixes:** bullets in plain language. They name no files or functions and use no backticks.
 - Unlike the Aziz World guide, this repository credits Claude: every commit ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- `dev` merges into `main` with a merge commit, never a squash or a rebase.
+- Branches merge into `main` with a merge commit, never a squash or a rebase. Every merge into `main` is a release.
 - `CLAUDE.md` holds the project rules, and `AGENTS.md` and `GEMINI.md` are symlinks to it, so Antigravity agents working on this repository follow the same rules.
 
 ### Releases

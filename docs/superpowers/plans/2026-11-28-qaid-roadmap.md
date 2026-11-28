@@ -2,7 +2,7 @@
 
 **Spec:** [docs/superpowers/specs/2026-11-28-qaid-design.md](../specs/2026-11-28-qaid-design.md)
 
-The work ships in five phases. Each phase ends with something a person can install and use, has its own detailed plan, and merges into `dev` through its own pull request.
+The work ships in five phases. Each phase ends with something a person can install and use, has its own detailed plan, and merges into `main` through its own pull request. Every merge into `main` is a release.
 
 A phase's detailed plan is written when the phase before it is finished, not now. The probes in spec section 13 and the real behavior of earlier code decide the details of later phases, so writing those details today would mean writing them twice.
 
@@ -37,4 +37,4 @@ A phase's detailed plan is written when the phase before it is finished, not now
 
 ## Branches
 
-All phases are built on `ft/qaid` and merged into `dev` through the pull request `Merging ft/qaid into dev` at the end of each phase. A phase that needs to start before the previous pull request merges branches from `ft/qaid`. `dev` merges into `main` only at the first release, in phase 5.
+Each phase is built on `ft/qaid`, branched from the latest `main`, and merges into `main` through the pull request `Merging ft/qaid into main` at the end of the phase. That merge is a release, tagged as [docs/git-guide.md](../../git-guide.md) describes. The next phase starts on a fresh `ft/qaid` from the new `main`. There is no `dev` branch.
