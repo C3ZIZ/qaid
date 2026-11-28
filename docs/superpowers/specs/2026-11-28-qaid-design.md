@@ -159,6 +159,18 @@ Every file has a `schemaVersion`. `qaid` migrates older files on start and backs
 
 The SessionStart hook runs `qaid sync --quiet`, which rewrites `skills.json` only when its contents would change. `/qaid:sync` runs the same sync on demand, for example after installing a plugin mid-session.
 
+### What the phase 2 probes found (agy 1.5.19)
+
+- Entries in `skills.json` load with plain skill names, but only when no other source has the same name. While the imported Claude plugins were still enabled, skills from plugin folders got path-shaped names. Disabling the imported copies is therefore required, not just tidy.
+- In practice, the declared Claude folders won over the copies in `~/.gemini/skills`, against the documented priority. The copies are moved out anyway, so the result does not depend on that order.
+- A plugin's `plugin.json` may declare extra skill folders (for example `"skills": "./.claude/skills/"`). These count together with the default `skills/` folder.
+- Registering Claude plugins through `plugins.json` names them after their version folder (`1.0.0:…`), so it is not used.
+- **The live run (2026-11-28) found two more rules:**
+  - Antigravity gives a skill a path-shaped name whenever its entry path contains a folder named `plugins`, and every Claude plugin lives under `~/.claude/plugins`. So each plugin skills folder is listed through a link in `~/.claude/qaid/skill-links/<plugin>`, which points at Claude's real folder: a symlink, or a junction on Windows. Nothing is copied, and Claude's folders are never written. A plugin update only re-points its link.
+  - Disabled plugins still claim their skill names. So the imported Claude plugin folders also move from `~/.gemini/config/plugins` into the backup, and undo moves them back and re-enables them.
+- Result on this machine: `✓ Antigravity sees all 91 Claude skills, read from Claude's folders`.
+- Qaid's own plugin is never shared, so an Antigravity agent can never start dispatching work to Antigravity.
+
 ### Duplicates
 
 The user chose to back up, then disable.

@@ -16,6 +16,7 @@ const writeCache = (s, { readAt, lastAttemptAt = readAt }) => {
   const cache = JSON.parse(fs.readFileSync(file, 'utf8'));
   fs.writeFileSync(file, JSON.stringify({ ...cache, readAt, lastAttemptAt }));
   fs.rmSync(s.logFile, { force: true });
+  fs.rmSync(path.join(s.stateDir, 'refresh.lock'), { force: true });
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -102,4 +103,11 @@ test("a slow user status line does not hold ours back", (t) => {
   const r = qaid(['statusline'], { env: s.env, input: '{}' });
   assert.ok(Date.now() - started < 4000, 'returned within 4 seconds');
   assert.match(r.stdout, /^AG Gem/);
+});
+
+test('a custom QAID_HOME still recognises the installed status line', (t) => {
+  const s = sandbox(); t.after(s.cleanup);
+  const env = { ...s.env, QAID_HOME: path.join(s.home, 'custom-state') };
+  assert.equal(qaid(['statusline', 'install'], { env }).code, 0);
+  assert.equal(qaid(['statusline', 'uninstall'], { env }).code, 0);
 });

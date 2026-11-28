@@ -1,28 +1,25 @@
-import path from 'node:path';
 import { stateDir, pluginRoot } from './platform.mjs';
-import { tryLock, unlock } from './state.mjs';
 import { loadQuota, ageMs } from './quota.mjs';
-import { refreshQuota } from './refresh.mjs';
+import { refreshQuota, withRefreshLock, RETRY_MS } from './refresh.mjs';
 import { installLauncher } from './launcher.mjs';
 import { sessionNotice } from './format.mjs';
+import { syncEntries } from './sync.mjs';
 
 const REUSE_MS = 2 * 60_000;
-const RETRY_MS = 60_000;
 
 /** SessionStart output. Never throws: a failure becomes a message, never a blocked session. */
 export async function sessionStart({ env = process.env, now = Date.now } = {}) {
   try {
     const dir = stateDir(env);
     installLauncher(dir, pluginRoot());
+    // Follow plugin updates to their new folders. Problems here are reported by /qaid:doctor.
+    try { syncEntries({ env }); } catch { /* left for doctor */ }
     let cache = loadQuota(dir);
     const lastAttempt = Date.parse(cache?.lastAttemptAt ?? '');
     const triedRecently = Number.isFinite(lastAttempt) && now() - lastAttempt < RETRY_MS;
-    // Skip agy after a recent failed attempt, so an offline agy does not delay every session start.
+    // Skip agy after a recent attempt, so an offline agy does not delay every session start.
     if (ageMs(cache, now()) > REUSE_MS && !triedRecently) {
-      const lock = path.join(dir, 'refresh.lock');
-      if (tryLock(lock, RETRY_MS)) {
-        try { cache = await refreshQuota({ env, timeoutMs: 10_000 }); } finally { unlock(lock); }
-      }
+      cache = (await withRefreshLock(env, () => refreshQuota({ env, timeoutMs: 10_000 }))) ?? cache;
     }
     const { line } = sessionNotice(cache, now());
     return {

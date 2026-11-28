@@ -6,7 +6,7 @@ import { pluginDir } from './helpers.mjs';
 
 const LAUNCHER = 'node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs"';
 
-for (const name of ['usage', 'doctor', 'statusline']) {
+for (const name of ['usage', 'doctor', 'statusline', 'setup', 'sync', 'undo']) {
   test(`/qaid:${name} has a description and runs qaid through the launcher`, () => {
     const text = fs.readFileSync(path.join(pluginDir, 'commands', `${name}.md`), 'utf8');
     const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? '';

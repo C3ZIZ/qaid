@@ -9,23 +9,20 @@ A phase's detailed plan is written when the phase before it is finished, not now
 | Phase | Status | Delivers | Spec sections | Probes (spec §13) | Plan |
 | --- | --- | --- | --- | --- | --- |
 | 1. Foundation and quota | **Done**: released 26.11.28 | Installable plugin, `qaid` CLI, quota in the status line, at session start and in `/qaid:usage`, `/qaid:doctor`, CLI install with consent, CI, and the release script (moved here from phase 5) | 5, 6, 10 (quota parts), 11, 12 | none | [phase 1](2026-11-28-qaid-phase-1-foundation-and-quota.md) |
-| 2. Skill sharing | **Next** | `qaid sync`, the global `skills.json`, duplicate cleanup with backup and undo, `/qaid:setup`, `/qaid:sync`, `/qaid:undo` | 7 | 3, 6 | written at the start of the phase |
-| 3. Dispatch engine | Not started | Model cache and retirement checks, router, worktrees, `qaid dispatch`, Gates 0 and 1, the ledger and estimates, `qaid preflight` and `qaid route` | 8, 9 (dispatch, gates 0–1, failures) | 1, 2, 4 | written when phase 2 is merged |
+| 2. Skill sharing | **Done** | `qaid sync`, the global `skills.json`, duplicate cleanup with backup and undo, `/qaid:setup`, `/qaid:sync`, `/qaid:undo` | 7 | 3, 6 | [phase 2](2026-11-28-qaid-phase-2-skill-sharing.md) |
+| 3. Dispatch engine | **Next** | Model cache and retirement checks, router, worktrees, `qaid dispatch`, Gates 0 and 1, the ledger and estimates, `qaid preflight` and `qaid route` | 8, 9 (dispatch, gates 0–1, failures) | 1, 2, 4 | written when phase 2 is merged |
 | 4. Master workflow | Not started | The `antigravity-driven-development` and `writing-antigravity-briefs` skills, Gate 2, fallback to Claude subagents, the routing table, ledger data in `/qaid:usage` | 9, 10 | none | written when phase 3 is merged |
 | 5. Hardening | Not started | Windows VM pass, `qaid doctor --contract`, CHANGELOG, the minors carried over below | 11, 12 | 5 | written when phase 4 is merged |
 
 ## Carried over from phase 1
 
-The phase 1 final review left these minor issues for later. Phase 2 takes the first four, and phase 5 the rest.
+The phase 1 final review left these minor issues for later. Phase 2 fixed the two races, the back-off that depended on the cache write, the custom `QAID_HOME` detection and the stack trace on unexpected errors. Phase 5 takes the rest.
 
-- Two rare races can start a second quota read: re-check the cache after taking the refresh lock, and break stale locks by renaming them.
-- The retry back-off depends on the quota cache write succeeding; keep the refresh lock as the 60-second timer instead.
-- A custom `QAID_HOME` breaks detection of the installed status line.
-- An unreadable settings file prints a Node stack trace instead of one line of explanation.
 - A user status line that prints several lines is cut to its first line.
 - A clock set backwards blocks refresh until real time catches up.
 - The launcher's fallback stops only the shell of a slow user status line, not its children.
 - On Windows, the user's own status line runs in Git Bash. Confirm in the Windows VM that Claude Code does the same.
+- The Antigravity App was not installed when phase 2 was built, so it is unconfirmed whether it reads `~/.gemini/config/skills.json`. If it does not, add per-skill links in its skills folder (symlinks, or junctions on Windows), as spec section 7 describes.
 
 ## Phase exit checks
 
