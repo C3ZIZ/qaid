@@ -26,6 +26,31 @@ if (args[0] === '-p' && args[1] === '/usage') {
     process.stdout.write(fs.readFileSync(path.join(here, `usage-${mode}.json`), 'utf8'));
     process.exit(0);
   }
+} else if (args[0] === 'plugin' && args[1] === 'list') {
+  console.log(process.env.FAKE_AGY_PLUGINS || '[]');
+  process.exit(0);
+} else if (args[0] === 'plugin' && (args[1] === 'disable' || args[1] === 'enable')) {
+  console.log(`Plugin ${args[2]} ${args[1]}d.`);
+  process.exit(Number(process.env.FAKE_AGY_PLUGIN_EXIT || 0));
+} else if (args[0] === '-p' && args[1] === '/skills') {
+  // Antigravity's order: ~/.gemini/skills, ~/.agents/skills, then skills.json entries; the first name wins.
+  const home = process.env.QAID_FAKE_HOME;
+  const dirs = [path.join(home, '.gemini', 'skills'), path.join(home, '.agents', 'skills')];
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(home, '.gemini', 'config', 'skills.json'), 'utf8'));
+    for (const e of config.entries ?? []) dirs.push(e.path);
+  } catch { /* no skills.json */ }
+  const seen = new Map();
+  for (const dir of dirs) {
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch { continue; }
+    for (const name of names.sort()) {
+      const file = path.join(dir, name, 'SKILL.md');
+      if (!name.startsWith('.') && fs.existsSync(file) && !seen.has(name)) seen.set(name, { name, path: file });
+    }
+  }
+  console.log(JSON.stringify({ status: 'SUCCESS', command: { name: 'skills', data: { skills: [...seen.values()] } } }));
+  process.exit(0);
 } else {
   console.error(`fake agy: unsupported arguments: ${args.join(' ')}`);
   process.exit(64);
