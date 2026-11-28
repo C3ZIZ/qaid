@@ -119,6 +119,8 @@ Each `lib/` module has one job and is tested alone against recorded `agy` output
 | `ledger.jsonl` | One line per dispatch: task, model, size, tokens, quota before and after, review rounds, outcome. |
 | `sync-state.json` | The `skills.json` entries this plugin owns and every change it made. |
 | `backups/<timestamp>/` | Anything sync moved, plus earlier copies of edited files. |
+| `bin/qaid.mjs` | A stable launcher. It reads `plugin-root.txt` and runs the CLI of the installed plugin version. The status line, commands and skills call this path, because the plugin's own folder changes with every update and `${CLAUDE_PLUGIN_ROOT}` is only certain to work in hooks. |
+| `plugin-root.txt` | The current plugin folder, rewritten by every SessionStart hook run. |
 
 Every file has a `schemaVersion`. `qaid` migrates older files on start and backs them up first. Writes go to a temporary file followed by a rename, under a lock file.
 
@@ -314,7 +316,8 @@ These follow the git guide in the user's Aziz World repository.
 - `main` is always the latest release, and `dev` is where work comes together. Nobody pushes to either. Changes arrive through pull requests titled `Merging <source> into <target>`.
 - Features branch as `ft/<topic>` from `dev`, and hotfixes as `hotfix/<topic>` from `main`. Topics are short, lowercase and hyphenated.
 - Commits use the author's global git identity. The repository sets no identity of its own.
-- Commit and pull request messages open with a 1–4 sentence summary, followed by **Features:** and **Fixes:** bullets in plain language. They name no files or functions, use no backticks, and carry no AI attribution lines.
+- Commit and pull request messages open with a 1–4 sentence summary, followed by **Features:** and **Fixes:** bullets in plain language. They name no files or functions and use no backticks.
+- Unlike the Aziz World guide, this repository credits Claude: every commit ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - `dev` merges into `main` with a merge commit, never a squash or a rebase.
 - `CLAUDE.md` holds the project rules, and `AGENTS.md` and `GEMINI.md` are symlinks to it, so Antigravity agents working on this repository follow the same rules.
 
