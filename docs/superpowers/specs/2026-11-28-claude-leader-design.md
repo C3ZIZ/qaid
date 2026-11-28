@@ -1,7 +1,7 @@
 # Claude Leader (قائد): design
 
 Date: 2026-11-28
-Status: approved in conversation, awaiting review of this written spec
+Status: approved 2026-11-28
 Plugin name: `claude-leader`, display name Claude Leader (قائد)
 Repository: `claude-leader`. Bridge CLI: `qaid` (قائد, "leader")
 
