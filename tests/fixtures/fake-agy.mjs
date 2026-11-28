@@ -37,6 +37,10 @@ if (args[0] === '-p' && args[1] === '/usage') {
     console.log(JSON.stringify({ conversation_id: conversation, status: 'ERROR', error: 'You have exhausted your quota on this model.', usage }));
     process.exit(1);
   }
+  if (prompt.includes('QAID-REVIEW') && process.env.FAKE_AGY_REVIEW_WRITES) {
+    fs.writeFileSync(path.join(process.cwd(), 'reviewer-was-here.txt'), 'x');
+    fs.appendFileSync(path.join(process.cwd(), 'fake-change.txt'), 'edited by reviewer\n');
+  }
   if (prompt.includes('QAID-REVIEW')) {
     const verdict = process.env.FAKE_AGY_VERDICT || 'approve';
     const issues = verdict === 'approve' ? [] : [{ severity: 'important', file: 'fake-change.txt', line: 1, fix: 'say reviewed' }];

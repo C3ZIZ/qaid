@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { runCommand } from './proc.mjs';
 import { readJson, writeJsonAtomic } from './state.mjs';
@@ -25,6 +26,7 @@ export async function currentModels({ agy, env = process.env, dir, maxAgeMs = 24
   const cached = readJson(cacheFile(dir));
   const fresh = cached?.schemaVersion === 1 && Array.isArray(cached.models) && now - Date.parse(cached.readAt) < maxAgeMs;
   if (fresh) return cached.models;
+  fs.mkdirSync(dir, { recursive: true });
   const models = agy ? await readModels(agy, { env, cwd: dir }) : null;
   if (!models) return Array.isArray(cached?.models) ? cached.models : [];
   writeJsonAtomic(cacheFile(dir), { schemaVersion: 1, readAt: new Date(now).toISOString(), models });
