@@ -1,6 +1,6 @@
 # Git guide
 
-How changes reach Claude Leader. This applies to people and AI agents alike.
+How changes reach Qaid. This applies to people and AI agents alike.
 
 ## Rules
 
@@ -32,7 +32,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## Pull request
 
-**Title:** `Merging <source> into <target>`, for example `Merging ft/claude-leader into dev`.
+**Title:** `Merging <source> into <target>`, for example `Merging ft/qaid into dev`.
 
 **Body:** a 1–5 sentence summary of the branch, then the bullets from its commits gathered under **Features:** and **Fixes:**, with duplicates removed.
 

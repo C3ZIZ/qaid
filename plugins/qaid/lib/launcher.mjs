@@ -4,7 +4,7 @@ import { readText, writeTextAtomic } from './state.mjs';
 
 /** Runs the CLI of the plugin version named in ../plugin-root.txt. Written into the state folder. */
 export const LAUNCHER_SOURCE = `#!/usr/bin/env node
-// Claude Leader launcher, written by the plugin's startup hook. Do not edit.
+// Qaid launcher, written by the plugin's startup hook. Do not edit.
 // It runs the CLI of the plugin version recorded in ../plugin-root.txt, so the
 // status line and commands keep working when the plugin updates to a new folder.
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ try { root = fs.readFileSync(path.join(stateDir, 'plugin-root.txt'), 'utf8').tri
 const cli = root ? path.join(root, 'lib', 'cli.mjs') : '';
 if (!cli || !fs.existsSync(cli)) {
   if (command === 'statusline') { console.log('AG ?'); process.exit(0); }
-  console.error('Claude Leader is not set up yet. Start a new Claude Code session so its startup hook can run, then try again.');
+  console.error('Qaid is not set up yet. Start a new Claude Code session so its startup hook can run, then try again.');
   process.exit(1);
 }
 const { main } = await import(pathToFileURL(cli).href);

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pct, countdown, ago, bar, statusSegment, usageReport, lowWarnings, sessionNotice } from '../plugins/claude-leader/lib/format.mjs';
-import { parseUsage } from '../plugins/claude-leader/lib/quota.mjs';
+import { pct, countdown, ago, bar, statusSegment, usageReport, lowWarnings, sessionNotice } from '../plugins/qaid/lib/format.mjs';
+import { parseUsage } from '../plugins/qaid/lib/quota.mjs';
 import { root } from './helpers.mjs';
 
 const NOW = Date.parse('2026-11-28T16:27:00Z');
@@ -56,7 +56,7 @@ test('the status segment colors low numbers red and yellow', () => {
 test('the status segment covers missing, API-key, failed and old readings', () => {
   assert.equal(statusSegment(null, NOW), 'AG …');
   assert.equal(statusSegment({ mode: 'api-key', groups: [] }, NOW), 'AG api-key');
-  assert.equal(statusSegment({ mode: 'unknown', groups: [], readAt: null, lastError: { at: '2026-11-28T16:26:00Z', message: 'x' } }, NOW), 'AG ⚠ /claude-leader:doctor');
+  assert.equal(statusSegment({ mode: 'unknown', groups: [], readAt: null, lastError: { at: '2026-11-28T16:26:00Z', message: 'x' } }, NOW), 'AG ⚠ /qaid:doctor');
   const old = cacheFrom('usage-account.json', { readAt: '2026-11-28T15:00:00.000Z', lastError: { at: '2026-11-28T16:00:00.000Z', message: 'x' } });
   assert.ok(statusSegment(old, NOW, { color: false }).endsWith(' (old) ⚠'));
 });
@@ -85,6 +85,6 @@ test('low warnings name each bucket under 20%', () => {
 test('the session notice is one line, with warnings when quota is low', () => {
   assert.equal(sessionNotice(cacheFrom('usage-account.json'), NOW).line, 'Antigravity quota: Gem 5h 99% wk 54% ↻5d 21h │ C+G full');
   assert.match(sessionNotice(cacheFrom('usage-low.json'), NOW).line, / · Low: Gemini weekly quota is at 12%/);
-  assert.match(sessionNotice(null, NOW).line, /unavailable \(not read yet\)\. Run \/claude-leader:doctor/);
+  assert.match(sessionNotice(null, NOW).line, /unavailable \(not read yet\)\. Run \/qaid:doctor/);
   assert.match(sessionNotice({ mode: 'api-key', groups: [] }, NOW).line, /not available with a Gemini API key/);
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agyCandidates, resolveAgy, compareVersions, agyVersion, installerCommand, MIN_AGY_VERSION } from '../plugins/claude-leader/lib/locate.mjs';
+import { agyCandidates, resolveAgy, compareVersions, agyVersion, installerCommand, MIN_AGY_VERSION } from '../plugins/qaid/lib/locate.mjs';
 import { fakeAgy } from './helpers.mjs';
 
 test('candidates follow the documented order on macOS', () => {
@@ -25,7 +25,7 @@ test('resolveAgy picks the first candidate that exists', () => {
 });
 
 test('resolveAgy prefers the environment, then config, and skips a config path that does not exist', () => {
-  const env = { PATH: '/a', CLAUDE_LEADER_AGY_CMD: '["node","fake.mjs"]' };
+  const env = { PATH: '/a', QAID_AGY_CMD: '["node","fake.mjs"]' };
   assert.deepEqual(resolveAgy({ env, platform: 'darwin', home: '/h', config: {}, exists: () => false }), { command: ['node', 'fake.mjs'], source: 'env' });
   assert.deepEqual(resolveAgy({ env: { PATH: '' }, platform: 'darwin', home: '/h', config: { agyPath: '/x/agy' }, exists: (p) => p === '/x/agy' }), { command: ['/x/agy'], source: 'config' });
   assert.deepEqual(resolveAgy({ env: { PATH: '' }, platform: 'darwin', home: '/h', config: { agyPath: '/gone/agy' }, exists: (p) => p === '/h/.local/bin/agy' }), { command: ['/h/.local/bin/agy'], source: 'installer' });

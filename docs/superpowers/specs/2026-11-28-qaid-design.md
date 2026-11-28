@@ -1,9 +1,10 @@
-# Claude Leader (قائد): design
+# Qaid (قائد): design
 
 Date: 2026-11-28
 Status: approved 2026-11-28
-Plugin name: `claude-leader`, display name Claude Leader (قائد)
-Repository: `claude-leader`. Bridge CLI: `qaid` (قائد, "leader")
+Plugin name: `qaid`, display name Qaid (قائد)
+Repository: `qaid`. Bridge CLI: `qaid` (قائد, "leader").
+The project was first named Claude Leader. Claude Code reserves plugin names that start with `claude-` for Anthropic, so the plugin, its commands and its state folder are all named `qaid`.
 
 ## 1. Goal
 
@@ -72,9 +73,9 @@ Two alternatives were rejected:
 The repository is its own Claude Code marketplace.
 
 ```text
-claude-leader/
+qaid/
 ├── .claude-plugin/marketplace.json
-├── plugins/claude-leader/
+├── plugins/qaid/
 │   ├── .claude-plugin/plugin.json
 │   ├── bin/qaid.mjs                 entry point and subcommand dispatch
 │   ├── lib/
@@ -109,7 +110,7 @@ Each `lib/` module has one job and is tested alone against recorded `agy` output
 
 ### State
 
-`/plugin update` replaces the plugin folder, so state lives in `~/.claude/claude-leader/`:
+`/plugin update` replaces the plugin folder, so state lives in `~/.claude/qaid/`:
 
 | File | Contents |
 | --- | --- |
@@ -156,7 +157,7 @@ Every file has a `schemaVersion`. `qaid` migrates older files on start and backs
 4. Handle duplicates as below.
 5. Verify through `agy -p /skills --output-format json`. Each Claude skill must resolve to a real path under `~/.claude`. If any does not, report the missing names and exit non-zero.
 
-The SessionStart hook runs `qaid sync --quiet`, which rewrites `skills.json` only when its contents would change. `/claude-leader:sync` runs the same sync on demand, for example after installing a plugin mid-session.
+The SessionStart hook runs `qaid sync --quiet`, which rewrites `skills.json` only when its contents would change. `/qaid:sync` runs the same sync on demand, for example after installing a plugin mid-session.
 
 ### Duplicates
 
@@ -219,7 +220,7 @@ Why these defaults:
 - The router checks every candidate against the cached `agy models` list. The cache refreshes daily and at session start. A candidate missing from the account is skipped, with a warning in the routing table and in `doctor`.
 - Table entries may carry a `retires` date. `doctor` warns within 7 days of it, and the router skips the entry after it.
 - Each plugin release ships a new default table. User overrides always win.
-- The ledger tracks how often each model passes review on the first try. `/claude-leader:usage` shows these rates and suggests table changes. Version 1 never edits the table itself.
+- The ledger tracks how often each model passes review on the first try. `/qaid:usage` shows these rates and suggests table changes. Version 1 never edits the table itself.
 
 ### Using quota
 
@@ -283,7 +284,7 @@ All four places read the same cached snapshot.
 - **Status line.** `qaid statusline` reads only the cache, so it is instant and costs no tokens. When the cache is older than 5 minutes, it starts a detached refresh. Example: `AG Gemini 5h 100% wk 54% ↻6d | C+G 100/100`. It shows yellow below 30% and red below 15%. Setup asks before editing `~/.claude/settings.json`. When the user already has a status line, setup wraps it so the user's output comes first.
 - **Session start.** The hook syncs skills and refreshes quota with a 10-second limit, using the cache when time runs out. It shows one line to the user and passes the same line to Claude as context. It warns when a group is below 20% or a model in the table retires within 7 days.
 - **Routing table.** It shows quota before, projected quota after, and, at the end, actual quota after.
-- **`/claude-leader:usage`.**
+- **`/qaid:usage`.**
   - a bar and reset countdown per group
   - this session's cost per task
   - median cost by model and size

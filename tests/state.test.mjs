@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readJson, writeJsonAtomic, tryLock, unlock, backupText } from '../plugins/claude-leader/lib/state.mjs';
-import { claudeConfigDir, stateDir, homeDir, shellPath } from '../plugins/claude-leader/lib/platform.mjs';
+import { readJson, writeJsonAtomic, tryLock, unlock, backupText } from '../plugins/qaid/lib/state.mjs';
+import { claudeConfigDir, stateDir, homeDir, shellPath } from '../plugins/qaid/lib/platform.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'qaid-state-'));
 
@@ -50,12 +50,12 @@ test('backupText writes into a timestamped backup folder', () => {
   assert.equal(fs.readFileSync(file, 'utf8'), '{"x":1}');
 });
 
-test('folders follow CLAUDE_CONFIG_DIR, CLAUDE_LEADER_HOME and CLAUDE_LEADER_FAKE_HOME', () => {
+test('folders follow CLAUDE_CONFIG_DIR, QAID_HOME and QAID_FAKE_HOME', () => {
   assert.equal(claudeConfigDir({ CLAUDE_CONFIG_DIR: '/c' }), '/c');
-  assert.equal(stateDir({ CLAUDE_CONFIG_DIR: '/c' }), path.join('/c', 'claude-leader'));
-  assert.equal(stateDir({ CLAUDE_LEADER_HOME: '/s' }), '/s');
-  assert.equal(homeDir({ CLAUDE_LEADER_FAKE_HOME: '/h' }), '/h');
-  assert.equal(claudeConfigDir({ CLAUDE_LEADER_FAKE_HOME: '/h' }), path.join('/h', '.claude'));
+  assert.equal(stateDir({ CLAUDE_CONFIG_DIR: '/c' }), path.join('/c', 'qaid'));
+  assert.equal(stateDir({ QAID_HOME: '/s' }), '/s');
+  assert.equal(homeDir({ QAID_FAKE_HOME: '/h' }), '/h');
+  assert.equal(claudeConfigDir({ QAID_FAKE_HOME: '/h' }), path.join('/h', '.claude'));
 });
 
 test('shellPath uses forward slashes', () => {

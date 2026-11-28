@@ -25,9 +25,9 @@ export function agyCandidates({ env = process.env, platform = process.platform, 
 
 /** The agy to run, as a command array, or null when none is installed. */
 export function resolveAgy({ env = process.env, platform = process.platform, home = homeDir(env), config = {}, exists = fs.existsSync } = {}) {
-  if (env.CLAUDE_LEADER_AGY_CMD) {
+  if (env.QAID_AGY_CMD) {
     try {
-      const cmd = JSON.parse(env.CLAUDE_LEADER_AGY_CMD);
+      const cmd = JSON.parse(env.QAID_AGY_CMD);
       if (Array.isArray(cmd) && cmd.length) return { command: cmd.map(String), source: 'env' };
     } catch { /* ignore a malformed override */ }
   }

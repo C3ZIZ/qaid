@@ -1,13 +1,13 @@
 {
-  "name": "claude-leader",
+  "name": "qaid",
   "owner": { "name": "Abdulaziz Hafiz" },
   "metadata": {
-    "description": "Claude Leader (قائد): Claude plans and reviews, Antigravity models implement."
+    "description": "Qaid (قائد): Claude plans and reviews, Antigravity models implement."
   },
   "plugins": [
     {
-      "name": "claude-leader",
-      "source": "./plugins/claude-leader",
+      "name": "qaid",
+      "source": "./plugins/qaid",
       "description": "Lead Antigravity models from Claude Code: quota-aware dispatch, shared skills, and Claude review.",
       "version": "0.1.0"
     }

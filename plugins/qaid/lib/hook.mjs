@@ -16,9 +16,9 @@ export async function sessionStart({ env = process.env, now = Date.now } = {}) {
     const { line } = sessionNotice(cache, now());
     return {
       systemMessage: line,
-      hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `Claude Leader: ${line}` },
+      hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `Qaid: ${line}` },
     };
   } catch (e) {
-    return { systemMessage: `Claude Leader: the startup check failed (${e.message}). Run /claude-leader:doctor.` };
+    return { systemMessage: `Qaid: the startup check failed (${e.message}). Run /qaid:doctor.` };
   }
 }

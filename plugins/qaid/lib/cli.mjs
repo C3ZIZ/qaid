@@ -11,7 +11,7 @@ import { runDoctor, formatDoctor } from './doctor.mjs';
 import { resolveAgy, installerCommand } from './locate.mjs';
 import { runCommand } from './proc.mjs';
 
-const HELP = `qaid (قائد): Claude Leader's bridge to Antigravity
+const HELP = `qaid (قائد): lead Antigravity models from Claude Code
 
 Usage:
   qaid usage [--refresh] [--json]     Show Antigravity quota
@@ -97,13 +97,13 @@ export const COMMANDS = {
     if (r.stdout.trim()) out(r.stdout.trim());
     if (r.stderr.trim()) err(r.stderr.trim());
     if (r.code !== 0) {
-      err('The installer failed. Run /claude-leader:doctor for details.');
+      err('The installer failed. Run /qaid:doctor for details.');
       return 1;
     }
     const after = resolveAgy({ env, config: loadConfig(env) });
     out(after
       ? `Installed: ${after.command[0]}. Next, run agy once in a terminal to sign in.`
-      : 'The installer finished, but agy is not in the usual places yet. Open a new terminal, then run /claude-leader:doctor.');
+      : 'The installer finished, but agy is not in the usual places yet. Open a new terminal, then run /qaid:doctor.');
     return after ? 0 : 1;
   },
 

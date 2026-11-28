@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runCommand, runShell } from '../plugins/claude-leader/lib/proc.mjs';
+import { runCommand, runShell } from '../plugins/qaid/lib/proc.mjs';
 
 test('runCommand captures output and the exit code', async () => {
   const r = await runCommand([process.execPath, '-e'], ['process.stdout.write("hi"); process.exit(3)']);

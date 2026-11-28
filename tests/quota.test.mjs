@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseUsage, readUsage, recordQuota, loadQuota, cacheFile, ageMs } from '../plugins/claude-leader/lib/quota.mjs';
+import { parseUsage, readUsage, recordQuota, loadQuota, cacheFile, ageMs } from '../plugins/qaid/lib/quota.mjs';
 import { root, fakeAgy } from './helpers.mjs';
 
 const fixture = (name) => JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', name), 'utf8'));

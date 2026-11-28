@@ -1,14 +1,14 @@
-# Claude Leader, Phase 1: foundation and quota — implementation plan
+# Qaid, Phase 1: foundation and quota — implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** An installable Claude Code plugin whose `qaid` CLI reads Antigravity quota and shows it at session start, in the status line and in `/claude-leader:usage`, with `/claude-leader:doctor` to check and fix the setup.
+**Goal:** An installable Claude Code plugin whose `qaid` CLI reads Antigravity quota and shows it at session start, in the status line and in `/qaid:usage`, with `/qaid:doctor` to check and fix the setup.
 
-**Architecture:** The plugin lives in `plugins/claude-leader/`, inside a repository that is also its own marketplace. `bin/qaid.mjs` is a thin entry point over `lib/cli.mjs`. Each module in `lib/` does one job. All state lives in `~/.claude/claude-leader/`, together with a stable launcher, so the status line and commands survive plugin updates. Tests drive the real CLI against a fake `agy` that replays recorded output.
+**Architecture:** The plugin lives in `plugins/qaid/`, inside a repository that is also its own marketplace. `bin/qaid.mjs` is a thin entry point over `lib/cli.mjs`. Each module in `lib/` does one job. All state lives in `~/.claude/qaid/`, together with a stable launcher, so the status line and commands survive plugin updates. Tests drive the real CLI against a fake `agy` that replays recorded output.
 
 **Tech Stack:** Node.js 20+ (ES modules, `node:test`, `node:child_process`), no npm dependencies, GitHub Actions.
 
-**Spec:** [docs/superpowers/specs/2026-11-28-claude-leader-design.md](../specs/2026-11-28-claude-leader-design.md). Roadmap: [2026-11-28-claude-leader-roadmap.md](2026-11-28-claude-leader-roadmap.md).
+**Spec:** [docs/superpowers/specs/2026-11-28-qaid-design.md](../specs/2026-11-28-qaid-design.md). Roadmap: [2026-11-28-qaid-roadmap.md](2026-11-28-qaid-roadmap.md).
 
 ## Global Constraints
 
@@ -16,10 +16,10 @@
 - No npm dependencies: `package.json` has no `dependencies` and no `devDependencies`.
 - `agy` is always started with an argument list and never through a shell. A shell runs only the user's own status line command.
 - Paths come from `node:path` and `os.homedir()`. `CLAUDE_CONFIG_DIR` replaces `~/.claude` when it is set.
-- State lives in `stateDir()`, which is `~/.claude/claude-leader/` by default, never inside the plugin folder.
+- State lives in `stateDir()`, which is `~/.claude/qaid/` by default, never inside the plugin folder.
 - Phase 1 never writes to `~/.claude/skills`, `~/.claude/plugins` or `~/.gemini`.
 - Oldest supported `agy`: `1.5.19`.
-- Names: plugin `claude-leader`, CLI `qaid`, commands `/claude-leader:<name>`, state folder `claude-leader`.
+- Names: plugin `qaid`, CLI `qaid`, commands `/qaid:<name>`, state folder `qaid`.
 - The status line never runs `agy` itself and never waits on it. It reads the cache and starts at most one background refresh.
 - Tests never touch the real home folder. They run inside `sandbox()` from `tests/helpers.mjs`.
 - Commits follow [docs/git-guide.md](../../git-guide.md): a 1–4 sentence summary, then **Features:** and **Fixes:** bullets in plain language with no file or function names, then the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -43,7 +43,7 @@ README.md                                  install and use (phase 1 scope)
 docs/git-guide.md                          branches, commits, pull requests
 package.json                               scripts only, no dependencies
 scripts/verify.mjs                         syntax, JSON, no-deps and test gate
-plugins/claude-leader/
+plugins/qaid/
   .claude-plugin/plugin.json               plugin manifest
   bin/qaid.mjs                             entry point
   lib/platform.mjs                         home, config and state folders
@@ -123,7 +123,7 @@ Expected: FAIL with `ENOENT` for `package.json`.
 
 ```json
 {
-  "name": "claude-leader",
+  "name": "qaid",
   "private": true,
   "type": "module",
   "description": "Claude plans and reviews; Antigravity models implement.",
@@ -193,21 +193,21 @@ console.log('\nverify passed');
 `CLAUDE.md`:
 
 ```markdown
-# Claude Leader (قائد)
+# Qaid (قائد)
 
-Claude Leader is a Claude Code plugin. Claude (the leader) plans, writes task briefs and reviews; Antigravity models implement through the `agy` CLI. It also shows Antigravity quota and shares Claude's installed skills with Antigravity without copying them.
+Qaid is a Claude Code plugin. Claude (the leader) plans, writes task briefs and reviews; Antigravity models implement through the `agy` CLI. It also shows Antigravity quota and shares Claude's installed skills with Antigravity without copying them.
 
 Read before working:
 
 | File | When |
 | --- | --- |
-| `docs/superpowers/specs/2026-11-28-claude-leader-design.md` | Always: the approved design |
+| `docs/superpowers/specs/2026-11-28-qaid-design.md` | Always: the approved design |
 | `docs/superpowers/plans/` | The roadmap and the current phase's plan |
 | `docs/git-guide.md` | Before you branch, commit or open a pull request |
 
 ## Layout
 
-- `plugins/claude-leader/` is the plugin. `bin/qaid.mjs` is the CLI entry, `lib/` holds one module per job, `commands/` and `hooks/` are Claude Code components.
+- `plugins/qaid/` is the plugin. `bin/qaid.mjs` is the CLI entry, `lib/` holds one module per job, `commands/` and `hooks/` are Claude Code components.
 - `tests/` holds `node:test` suites. `tests/fixtures/fake-agy.mjs` replays recorded `agy` output.
 - `.claude-plugin/marketplace.json` makes this repository its own marketplace.
 
@@ -215,7 +215,7 @@ Read before working:
 
 1. Node.js 20+, ES modules (`.mjs`), and no npm dependencies.
 2. Start `agy` with an argument list, never through a shell. Build paths with `node:path`. Code must work on macOS, Linux and Windows.
-3. State belongs in `~/.claude/claude-leader/` (see `lib/platform.mjs`), never in the plugin folder, which updates replace.
+3. State belongs in `~/.claude/qaid/` (see `lib/platform.mjs`), never in the plugin folder, which updates replace.
 4. Never write into `~/.claude/skills` or `~/.claude/plugins`. Claude's skills are read-only for this project and for Antigravity.
 5. Tests use `sandbox()` from `tests/helpers.mjs` and never the real home folder.
 6. Run `npm run verify` and read its output before saying anything passes.
@@ -236,7 +236,7 @@ ln -s CLAUDE.md GEMINI.md
 ````markdown
 # Git guide
 
-How changes reach Claude Leader. This applies to people and AI agents alike.
+How changes reach Qaid. This applies to people and AI agents alike.
 
 ## Rules
 
@@ -268,7 +268,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## Pull request
 
-**Title:** `Merging <source> into <target>`, for example `Merging ft/claude-leader into dev`.
+**Title:** `Merging <source> into <target>`, for example `Merging ft/qaid into dev`.
 
 **Body:** a 1–5 sentence summary of the branch, then the bullets from its commits gathered under **Features:** and **Fixes:**, with duplicates removed.
 
@@ -326,12 +326,12 @@ EOF
 
 **Files:**
 
-- Create: `.claude-plugin/marketplace.json`, `plugins/claude-leader/.claude-plugin/plugin.json`
+- Create: `.claude-plugin/marketplace.json`, `plugins/qaid/.claude-plugin/plugin.json`
 - Test: `tests/manifest.test.mjs`
 
 **Interfaces:**
 
-- Produces: a plugin named `claude-leader` at `./plugins/claude-leader`, with version `0.1.0` in both manifests.
+- Produces: a plugin named `qaid` at `./plugins/qaid`, with version `0.1.0` in both manifests.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -347,23 +347,23 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
 
-test('the marketplace lists claude-leader from its plugin folder', () => {
+test('the marketplace lists qaid from its plugin folder', () => {
   const market = read('.claude-plugin/marketplace.json');
-  assert.equal(market.name, 'claude-leader');
-  const entry = market.plugins.find((p) => p.name === 'claude-leader');
-  assert.equal(entry.source, './plugins/claude-leader');
+  assert.equal(market.name, 'qaid');
+  const entry = market.plugins.find((p) => p.name === 'qaid');
+  assert.equal(entry.source, './plugins/qaid');
 });
 
 test('plugin and marketplace versions match and are semver', () => {
-  const plugin = read('plugins/claude-leader/.claude-plugin/plugin.json');
-  const entry = read('.claude-plugin/marketplace.json').plugins.find((p) => p.name === 'claude-leader');
-  assert.equal(plugin.name, 'claude-leader');
+  const plugin = read('plugins/qaid/.claude-plugin/plugin.json');
+  const entry = read('.claude-plugin/marketplace.json').plugins.find((p) => p.name === 'qaid');
+  assert.equal(plugin.name, 'qaid');
   assert.match(plugin.version, /^\d+\.\d+\.\d+$/);
   assert.equal(entry.version, plugin.version);
 });
 
 test('.claude-plugin folders hold only manifests', () => {
-  for (const dir of ['.claude-plugin', 'plugins/claude-leader/.claude-plugin']) {
+  for (const dir of ['.claude-plugin', 'plugins/qaid/.claude-plugin']) {
     for (const name of fs.readdirSync(path.join(root, dir))) {
       assert.match(name, /^(plugin|marketplace)\.json$/, `${dir}/${name} does not belong there`);
     }
@@ -382,15 +382,15 @@ Expected: FAIL with `ENOENT` for `.claude-plugin/marketplace.json`.
 
 ```json
 {
-  "name": "claude-leader",
+  "name": "qaid",
   "owner": { "name": "Abdulaziz Hafiz" },
   "metadata": {
-    "description": "Claude Leader (قائد): Claude plans and reviews, Antigravity models implement."
+    "description": "Qaid (قائد): Claude plans and reviews, Antigravity models implement."
   },
   "plugins": [
     {
-      "name": "claude-leader",
-      "source": "./plugins/claude-leader",
+      "name": "qaid",
+      "source": "./plugins/qaid",
       "description": "Lead Antigravity models from Claude Code: quota-aware dispatch, shared skills, and Claude review.",
       "version": "0.1.0"
     }
@@ -398,11 +398,11 @@ Expected: FAIL with `ENOENT` for `.claude-plugin/marketplace.json`.
 }
 ```
 
-`plugins/claude-leader/.claude-plugin/plugin.json`:
+`plugins/qaid/.claude-plugin/plugin.json`:
 
 ```json
 {
-  "name": "claude-leader",
+  "name": "qaid",
   "version": "0.1.0",
   "description": "Lead Antigravity models from Claude Code: quota-aware dispatch, shared skills, and Claude review.",
   "author": { "name": "Abdulaziz Hafiz" },
@@ -419,12 +419,12 @@ Expected: all tests pass, then `verify passed`.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add .claude-plugin plugins/claude-leader/.claude-plugin tests/manifest.test.mjs
+git add .claude-plugin plugins/qaid/.claude-plugin tests/manifest.test.mjs
 git commit -F - <<'EOF'
-Adds the plugin and marketplace manifests, so Claude Code can install Claude Leader straight from this repository.
+Adds the plugin and marketplace manifests, so Claude Code can install Qaid straight from this repository.
 
 **Features:**
-- The repository can be added as a plugin marketplace and Claude Leader installed from it
+- The repository can be added as a plugin marketplace and Qaid installed from it
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
@@ -436,16 +436,16 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/lib/platform.mjs`, `plugins/claude-leader/lib/state.mjs`
+- Create: `plugins/qaid/lib/platform.mjs`, `plugins/qaid/lib/state.mjs`
 - Test: `tests/state.test.mjs`
 
 **Interfaces:**
 
 - Produces (`platform.mjs`):
-  - `homeDir(env?) → string`, honoring `CLAUDE_LEADER_FAKE_HOME`
+  - `homeDir(env?) → string`, honoring `QAID_FAKE_HOME`
   - `claudeConfigDir(env?) → string`, honoring `CLAUDE_CONFIG_DIR`
-  - `stateDir(env?) → string`, honoring `CLAUDE_LEADER_HOME`
-  - `pluginRoot() → string`, the absolute `plugins/claude-leader` folder
+  - `stateDir(env?) → string`, honoring `QAID_HOME`
+  - `pluginRoot() → string`, the absolute `plugins/qaid` folder
   - `shellPath(p) → string`, with forward slashes
 - Produces (`state.mjs`):
   - `readText(file) → string | null`
@@ -466,8 +466,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readJson, writeJsonAtomic, tryLock, unlock, backupText } from '../plugins/claude-leader/lib/state.mjs';
-import { claudeConfigDir, stateDir, homeDir, shellPath } from '../plugins/claude-leader/lib/platform.mjs';
+import { readJson, writeJsonAtomic, tryLock, unlock, backupText } from '../plugins/qaid/lib/state.mjs';
+import { claudeConfigDir, stateDir, homeDir, shellPath } from '../plugins/qaid/lib/platform.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'qaid-state-'));
 
@@ -513,12 +513,12 @@ test('backupText writes into a timestamped backup folder', () => {
   assert.equal(fs.readFileSync(file, 'utf8'), '{"x":1}');
 });
 
-test('folders follow CLAUDE_CONFIG_DIR, CLAUDE_LEADER_HOME and CLAUDE_LEADER_FAKE_HOME', () => {
+test('folders follow CLAUDE_CONFIG_DIR, QAID_HOME and QAID_FAKE_HOME', () => {
   assert.equal(claudeConfigDir({ CLAUDE_CONFIG_DIR: '/c' }), '/c');
-  assert.equal(stateDir({ CLAUDE_CONFIG_DIR: '/c' }), path.join('/c', 'claude-leader'));
-  assert.equal(stateDir({ CLAUDE_LEADER_HOME: '/s' }), '/s');
-  assert.equal(homeDir({ CLAUDE_LEADER_FAKE_HOME: '/h' }), '/h');
-  assert.equal(claudeConfigDir({ CLAUDE_LEADER_FAKE_HOME: '/h' }), path.join('/h', '.claude'));
+  assert.equal(stateDir({ CLAUDE_CONFIG_DIR: '/c' }), path.join('/c', 'qaid'));
+  assert.equal(stateDir({ QAID_HOME: '/s' }), '/s');
+  assert.equal(homeDir({ QAID_FAKE_HOME: '/h' }), '/h');
+  assert.equal(claudeConfigDir({ QAID_FAKE_HOME: '/h' }), path.join('/h', '.claude'));
 });
 
 test('shellPath uses forward slashes', () => {
@@ -533,16 +533,16 @@ Expected: FAIL with `Cannot find module` for `lib/state.mjs`.
 
 - [ ] **Step 3: Write the modules**
 
-`plugins/claude-leader/lib/platform.mjs`:
+`plugins/qaid/lib/platform.mjs`:
 
 ```js
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The home folder. Tests point it at a temporary folder with CLAUDE_LEADER_FAKE_HOME. */
+/** The home folder. Tests point it at a temporary folder with QAID_FAKE_HOME. */
 export function homeDir(env = process.env) {
-  return env.CLAUDE_LEADER_FAKE_HOME || os.homedir();
+  return env.QAID_FAKE_HOME || os.homedir();
 }
 
 /** Claude Code's config folder: CLAUDE_CONFIG_DIR, or ~/.claude. */
@@ -550,12 +550,12 @@ export function claudeConfigDir(env = process.env) {
   return env.CLAUDE_CONFIG_DIR || path.join(homeDir(env), '.claude');
 }
 
-/** Where Claude Leader keeps everything that must survive plugin updates. */
+/** Where Qaid keeps everything that must survive plugin updates. */
 export function stateDir(env = process.env) {
-  return env.CLAUDE_LEADER_HOME || path.join(claudeConfigDir(env), 'claude-leader');
+  return env.QAID_HOME || path.join(claudeConfigDir(env), 'qaid');
 }
 
-/** The plugin folder this code runs from (plugins/claude-leader). */
+/** The plugin folder this code runs from (plugins/qaid). */
 export function pluginRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 }
@@ -566,7 +566,7 @@ export function shellPath(p) {
 }
 ```
 
-`plugins/claude-leader/lib/state.mjs`:
+`plugins/qaid/lib/state.mjs`:
 
 ```js
 import fs from 'node:fs';
@@ -651,7 +651,7 @@ Expected: 8 tests pass.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add plugins/claude-leader/lib/platform.mjs plugins/claude-leader/lib/state.mjs tests/state.test.mjs
+git add plugins/qaid/lib/platform.mjs plugins/qaid/lib/state.mjs tests/state.test.mjs
 git commit -F - <<'EOF'
 Adds safe handling of the plugin's own files: they live outside the plugin folder, are written in one step, and are backed up before any change.
 
@@ -669,7 +669,7 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/lib/proc.mjs`, `plugins/claude-leader/lib/locate.mjs`, `tests/fixtures/fake-agy.mjs`, `tests/helpers.mjs`
+- Create: `plugins/qaid/lib/proc.mjs`, `plugins/qaid/lib/locate.mjs`, `tests/fixtures/fake-agy.mjs`, `tests/helpers.mjs`
 - Test: `tests/proc.test.mjs`, `tests/locate.test.mjs`
 
 **Interfaces:**
@@ -741,7 +741,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const pluginDir = path.join(root, 'plugins', 'claude-leader');
+export const pluginDir = path.join(root, 'plugins', 'qaid');
 export const qaidBin = path.join(pluginDir, 'bin', 'qaid.mjs');
 export const fakeAgy = path.join(root, 'tests', 'fixtures', 'fake-agy.mjs');
 
@@ -751,11 +751,11 @@ export function sandbox(extraEnv = {}) {
   const logFile = path.join(home, 'agy-calls.log');
   const env = {
     ...process.env,
-    CLAUDE_LEADER_FAKE_HOME: home,
+    QAID_FAKE_HOME: home,
     CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
-    CLAUDE_LEADER_HOME: path.join(home, '.claude', 'claude-leader'),
+    QAID_HOME: path.join(home, '.claude', 'qaid'),
     LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
-    CLAUDE_LEADER_AGY_CMD: JSON.stringify([process.execPath, fakeAgy]),
+    QAID_AGY_CMD: JSON.stringify([process.execPath, fakeAgy]),
     FAKE_AGY_MODE: 'account',
     FAKE_AGY_LOG: logFile,
     ...extraEnv,
@@ -765,7 +765,7 @@ export function sandbox(extraEnv = {}) {
     home,
     env,
     logFile,
-    stateDir: env.CLAUDE_LEADER_HOME,
+    stateDir: env.QAID_HOME,
     configDir: env.CLAUDE_CONFIG_DIR,
     cleanup: () => fs.rmSync(home, { recursive: true, force: true }),
   };
@@ -798,7 +798,7 @@ export async function waitFor(fn, timeoutMs = 5000) {
 ```js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runCommand, runShell } from '../plugins/claude-leader/lib/proc.mjs';
+import { runCommand, runShell } from '../plugins/qaid/lib/proc.mjs';
 
 test('runCommand captures output and the exit code', async () => {
   const r = await runCommand([process.execPath, '-e'], ['process.stdout.write("hi"); process.exit(3)']);
@@ -836,7 +836,7 @@ test('runShell runs a shell command line', async () => {
 ```js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agyCandidates, resolveAgy, compareVersions, agyVersion, installerCommand, MIN_AGY_VERSION } from '../plugins/claude-leader/lib/locate.mjs';
+import { agyCandidates, resolveAgy, compareVersions, agyVersion, installerCommand, MIN_AGY_VERSION } from '../plugins/qaid/lib/locate.mjs';
 import { fakeAgy } from './helpers.mjs';
 
 test('candidates follow the documented order on macOS', () => {
@@ -861,7 +861,7 @@ test('resolveAgy picks the first candidate that exists', () => {
 });
 
 test('resolveAgy prefers the environment, then config, and skips a config path that does not exist', () => {
-  const env = { PATH: '/a', CLAUDE_LEADER_AGY_CMD: '["node","fake.mjs"]' };
+  const env = { PATH: '/a', QAID_AGY_CMD: '["node","fake.mjs"]' };
   assert.deepEqual(resolveAgy({ env, platform: 'darwin', home: '/h', config: {}, exists: () => false }), { command: ['node', 'fake.mjs'], source: 'env' });
   assert.deepEqual(resolveAgy({ env: { PATH: '' }, platform: 'darwin', home: '/h', config: { agyPath: '/x/agy' }, exists: (p) => p === '/x/agy' }), { command: ['/x/agy'], source: 'config' });
   assert.deepEqual(resolveAgy({ env: { PATH: '' }, platform: 'darwin', home: '/h', config: { agyPath: '/gone/agy' }, exists: (p) => p === '/h/.local/bin/agy' }), { command: ['/h/.local/bin/agy'], source: 'installer' });
@@ -895,7 +895,7 @@ Expected: FAIL with `Cannot find module` for `lib/proc.mjs` and `lib/locate.mjs`
 
 - [ ] **Step 4: Write the modules**
 
-`plugins/claude-leader/lib/proc.mjs`:
+`plugins/qaid/lib/proc.mjs`:
 
 ```js
 import { spawn } from 'node:child_process';
@@ -950,7 +950,7 @@ function run(program, args, { timeoutMs = 60_000, input, cwd, env, shell }) {
 }
 ```
 
-`plugins/claude-leader/lib/locate.mjs`:
+`plugins/qaid/lib/locate.mjs`:
 
 ```js
 import fs from 'node:fs';
@@ -980,9 +980,9 @@ export function agyCandidates({ env = process.env, platform = process.platform, 
 
 /** The agy to run, as a command array, or null when none is installed. */
 export function resolveAgy({ env = process.env, platform = process.platform, home = homeDir(env), config = {}, exists = fs.existsSync } = {}) {
-  if (env.CLAUDE_LEADER_AGY_CMD) {
+  if (env.QAID_AGY_CMD) {
     try {
-      const cmd = JSON.parse(env.CLAUDE_LEADER_AGY_CMD);
+      const cmd = JSON.parse(env.QAID_AGY_CMD);
       if (Array.isArray(cmd) && cmd.length) return { command: cmd.map(String), source: 'env' };
     } catch { /* ignore a malformed override */ }
   }
@@ -1029,13 +1029,13 @@ Expected: 12 tests pass.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add plugins/claude-leader/lib/proc.mjs plugins/claude-leader/lib/locate.mjs tests/fixtures/fake-agy.mjs tests/helpers.mjs tests/proc.test.mjs tests/locate.test.mjs
+git add plugins/qaid/lib/proc.mjs plugins/qaid/lib/locate.mjs tests/fixtures/fake-agy.mjs tests/helpers.mjs tests/proc.test.mjs tests/locate.test.mjs
 git commit -F - <<'EOF'
 Finds the Antigravity command-line tool wherever it was installed, whether by its own installer, by the editor extension, or on the system path, on macOS, Linux and Windows.
 
 **Features:**
-- Claude Leader finds Antigravity's command-line tool without any setup
-- Slow or missing programs can no longer hang Claude Leader
+- Qaid finds Antigravity's command-line tool without any setup
+- Slow or missing programs can no longer hang Qaid
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
@@ -1047,7 +1047,7 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/lib/quota.mjs`, `tests/fixtures/usage-account.json`, `tests/fixtures/usage-low.json`
+- Create: `plugins/qaid/lib/quota.mjs`, `tests/fixtures/usage-account.json`, `tests/fixtures/usage-low.json`
 - Test: `tests/quota.test.mjs`
 
 **Interfaces:**
@@ -1085,7 +1085,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseUsage, readUsage, recordQuota, loadQuota, cacheFile, ageMs } from '../plugins/claude-leader/lib/quota.mjs';
+import { parseUsage, readUsage, recordQuota, loadQuota, cacheFile, ageMs } from '../plugins/qaid/lib/quota.mjs';
 import { root, fakeAgy } from './helpers.mjs';
 
 const fixture = (name) => JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', name), 'utf8'));
@@ -1180,7 +1180,7 @@ Expected: FAIL with `Cannot find module` for `lib/quota.mjs`.
 
 - [ ] **Step 4: Write the module**
 
-`plugins/claude-leader/lib/quota.mjs`:
+`plugins/qaid/lib/quota.mjs`:
 
 ```js
 import path from 'node:path';
@@ -1297,12 +1297,12 @@ Expected: 9 tests pass.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add plugins/claude-leader/lib/quota.mjs tests/fixtures/usage-account.json tests/fixtures/usage-low.json tests/quota.test.mjs
+git add plugins/qaid/lib/quota.mjs tests/fixtures/usage-account.json tests/fixtures/usage-low.json tests/quota.test.mjs
 git commit -F - <<'EOF'
 Reads the five-hour and weekly Antigravity quota for each model group without spending any tokens, and remembers the last good reading.
 
 **Features:**
-- Claude Leader knows how much Antigravity quota is left in each model group and when it resets
+- Qaid knows how much Antigravity quota is left in each model group and when it resets
 - A failed reading keeps the last good numbers instead of losing them
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -1315,7 +1315,7 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/lib/format.mjs`
+- Create: `plugins/qaid/lib/format.mjs`
 - Test: `tests/format.test.mjs`
 
 **Interfaces:**
@@ -1342,8 +1342,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pct, countdown, ago, bar, statusSegment, usageReport, lowWarnings, sessionNotice } from '../plugins/claude-leader/lib/format.mjs';
-import { parseUsage } from '../plugins/claude-leader/lib/quota.mjs';
+import { pct, countdown, ago, bar, statusSegment, usageReport, lowWarnings, sessionNotice } from '../plugins/qaid/lib/format.mjs';
+import { parseUsage } from '../plugins/qaid/lib/quota.mjs';
 import { root } from './helpers.mjs';
 
 const NOW = Date.parse('2026-11-28T16:27:00Z');
@@ -1396,7 +1396,7 @@ test('the status segment colors low numbers red and yellow', () => {
 test('the status segment covers missing, API-key, failed and old readings', () => {
   assert.equal(statusSegment(null, NOW), 'AG …');
   assert.equal(statusSegment({ mode: 'api-key', groups: [] }, NOW), 'AG api-key');
-  assert.equal(statusSegment({ mode: 'unknown', groups: [], readAt: null, lastError: { at: '2026-11-28T16:26:00Z', message: 'x' } }, NOW), 'AG ⚠ /claude-leader:doctor');
+  assert.equal(statusSegment({ mode: 'unknown', groups: [], readAt: null, lastError: { at: '2026-11-28T16:26:00Z', message: 'x' } }, NOW), 'AG ⚠ /qaid:doctor');
   const old = cacheFrom('usage-account.json', { readAt: '2026-11-28T15:00:00.000Z', lastError: { at: '2026-11-28T16:00:00.000Z', message: 'x' } });
   assert.ok(statusSegment(old, NOW, { color: false }).endsWith(' (old) ⚠'));
 });
@@ -1425,7 +1425,7 @@ test('low warnings name each bucket under 20%', () => {
 test('the session notice is one line, with warnings when quota is low', () => {
   assert.equal(sessionNotice(cacheFrom('usage-account.json'), NOW).line, 'Antigravity quota: Gem 5h 99% wk 54% ↻5d 21h │ C+G full');
   assert.match(sessionNotice(cacheFrom('usage-low.json'), NOW).line, / · Low: Gemini weekly quota is at 12%/);
-  assert.match(sessionNotice(null, NOW).line, /unavailable \(not read yet\)\. Run \/claude-leader:doctor/);
+  assert.match(sessionNotice(null, NOW).line, /unavailable \(not read yet\)\. Run \/qaid:doctor/);
   assert.match(sessionNotice({ mode: 'api-key', groups: [] }, NOW).line, /not available with a Gemini API key/);
 });
 ```
@@ -1437,7 +1437,7 @@ Expected: FAIL with `Cannot find module` for `lib/format.mjs`.
 
 - [ ] **Step 3: Write the module**
 
-`plugins/claude-leader/lib/format.mjs`:
+`plugins/qaid/lib/format.mjs`:
 
 ```js
 const RED = '\x1b[31m';
@@ -1510,7 +1510,7 @@ export function groupSummary(g, now, color) {
 export function statusSegment(cache, now = Date.now(), { color = true } = {}) {
   if (!cache) return 'AG …';
   if (cache.mode === 'api-key') return 'AG api-key';
-  if (!cache.groups?.length) return cache.lastError ? 'AG ⚠ /claude-leader:doctor' : 'AG …';
+  if (!cache.groups?.length) return cache.lastError ? 'AG ⚠ /qaid:doctor' : 'AG …';
   let text = `AG ${cache.groups.map((g) => groupSummary(g, now, color)).join(' │ ')}`;
   const readAt = Date.parse(cache.readAt ?? '');
   if (Number.isFinite(readAt) && now - readAt > 30 * 60_000) text += ' (old)';
@@ -1519,7 +1519,7 @@ export function statusSegment(cache, now = Date.now(), { color = true } = {}) {
 }
 
 export function usageReport(cache, now = Date.now()) {
-  if (!cache) return 'No Antigravity quota has been read yet. Run /claude-leader:doctor to check the setup.';
+  if (!cache) return 'No Antigravity quota has been read yet. Run /qaid:doctor to check the setup.';
   if (cache.mode === 'api-key') return "Antigravity is connected with a Gemini API key, which has no account quota to show. Check the key's usage in Google AI Studio.";
   const lines = [cache.readAt ? `Antigravity quota · read ${ago(cache.readAt, now)}` : 'Antigravity quota'];
   const width = Math.max(6, ...cache.groups.map((g) => g.label.length)) + 2;
@@ -1551,7 +1551,7 @@ export function sessionNotice(cache, now = Date.now()) {
   if (cache?.mode === 'api-key') return { line: 'Antigravity quota: not available with a Gemini API key.', warnings: [] };
   if (!cache?.groups?.length) {
     const why = cache?.lastError?.message ?? 'not read yet';
-    return { line: `Antigravity quota: unavailable (${why}). Run /claude-leader:doctor.`, warnings: [] };
+    return { line: `Antigravity quota: unavailable (${why}). Run /qaid:doctor.`, warnings: [] };
   }
   const warnings = lowWarnings(cache, now);
   const summary = statusSegment(cache, now, { color: false }).replace(/^AG /, '');
@@ -1567,7 +1567,7 @@ Expected: 11 tests pass.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add plugins/claude-leader/lib/format.mjs tests/format.test.mjs
+git add plugins/qaid/lib/format.mjs tests/format.test.mjs
 git commit -F - <<'EOF'
 Turns quota readings into short texts for the status line, the start of a session and the full report, with countdowns to each reset.
 
@@ -1588,7 +1588,7 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/lib/refresh.mjs`, `plugins/claude-leader/lib/cli.mjs`, `plugins/claude-leader/bin/qaid.mjs`
+- Create: `plugins/qaid/lib/refresh.mjs`, `plugins/qaid/lib/cli.mjs`, `plugins/qaid/bin/qaid.mjs`
 - Test: `tests/cli-usage.test.mjs`
 
 **Interfaces:**
@@ -1673,7 +1673,7 @@ Expected: FAIL, with a non-zero exit and `Cannot find module` in stderr, because
 
 - [ ] **Step 3: Write the CLI**
 
-`plugins/claude-leader/lib/refresh.mjs`:
+`plugins/qaid/lib/refresh.mjs`:
 
 ```js
 import fs from 'node:fs';
@@ -1695,12 +1695,12 @@ export async function refreshQuota({ env = process.env, timeoutMs = 30_000 } = {
   const agy = resolveAgy({ env, config: loadConfig(env) });
   const result = agy
     ? await readUsage(agy, { timeoutMs, cwd: dir, env })
-    : { status: 'error', error: 'The Antigravity CLI (agy) was not found. Run /claude-leader:doctor.' };
+    : { status: 'error', error: 'The Antigravity CLI (agy) was not found. Run /qaid:doctor.' };
   return recordQuota(dir, result);
 }
 ```
 
-`plugins/claude-leader/lib/cli.mjs`:
+`plugins/qaid/lib/cli.mjs`:
 
 ```js
 import path from 'node:path';
@@ -1710,7 +1710,7 @@ import { loadQuota } from './quota.mjs';
 import { refreshQuota } from './refresh.mjs';
 import { usageReport } from './format.mjs';
 
-const HELP = `qaid (قائد): Claude Leader's bridge to Antigravity
+const HELP = `qaid (قائد): lead Antigravity models from Claude Code
 
 Usage:
   qaid usage [--refresh] [--json]     Show Antigravity quota
@@ -1767,7 +1767,7 @@ export async function main(argv, env = process.env) {
 }
 ```
 
-`plugins/claude-leader/bin/qaid.mjs`:
+`plugins/qaid/bin/qaid.mjs`:
 
 ```js
 #!/usr/bin/env node
@@ -1779,7 +1779,7 @@ process.exitCode = await main(process.argv.slice(2));
 Make it executable:
 
 ```bash
-chmod +x plugins/claude-leader/bin/qaid.mjs
+chmod +x plugins/qaid/bin/qaid.mjs
 ```
 
 - [ ] **Step 4: Run the tests and see them pass**
@@ -1793,7 +1793,7 @@ Run: `npm run verify`
 Expected: `verify passed`.
 
 ```bash
-git add plugins/claude-leader/lib/refresh.mjs plugins/claude-leader/lib/cli.mjs plugins/claude-leader/bin/qaid.mjs tests/cli-usage.test.mjs
+git add plugins/qaid/lib/refresh.mjs plugins/qaid/lib/cli.mjs plugins/qaid/bin/qaid.mjs tests/cli-usage.test.mjs
 git commit -F - <<'EOF'
 Adds the qaid command, which shows the Antigravity quota report and refreshes it on request.
 
@@ -1811,8 +1811,8 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/lib/launcher.mjs`, `plugins/claude-leader/lib/hook.mjs`, `plugins/claude-leader/hooks/hooks.json`
-- Modify: `plugins/claude-leader/lib/cli.mjs` (add the `hook` command)
+- Create: `plugins/qaid/lib/launcher.mjs`, `plugins/qaid/lib/hook.mjs`, `plugins/qaid/hooks/hooks.json`
+- Modify: `plugins/qaid/lib/cli.mjs` (add the `hook` command)
 - Test: `tests/hook.test.mjs`
 
 **Interfaces:**
@@ -1919,7 +1919,7 @@ Expected: FAIL, because `hooks/hooks.json` is missing (ENOENT) and `hook` is an 
 
 - [ ] **Step 3: Write the launcher, the hook and the hook manifest**
 
-`plugins/claude-leader/lib/launcher.mjs`:
+`plugins/qaid/lib/launcher.mjs`:
 
 ```js
 import path from 'node:path';
@@ -1928,7 +1928,7 @@ import { readText, writeTextAtomic } from './state.mjs';
 
 /** Runs the CLI of the plugin version named in ../plugin-root.txt. Written into the state folder. */
 export const LAUNCHER_SOURCE = `#!/usr/bin/env node
-// Claude Leader launcher, written by the plugin's startup hook. Do not edit.
+// Qaid launcher, written by the plugin's startup hook. Do not edit.
 // It runs the CLI of the plugin version recorded in ../plugin-root.txt, so the
 // status line and commands keep working when the plugin updates to a new folder.
 import fs from 'node:fs';
@@ -1942,7 +1942,7 @@ try { root = fs.readFileSync(path.join(stateDir, 'plugin-root.txt'), 'utf8').tri
 const cli = root ? path.join(root, 'lib', 'cli.mjs') : '';
 if (!cli || !fs.existsSync(cli)) {
   if (command === 'statusline') { console.log('AG ?'); process.exit(0); }
-  console.error('Claude Leader is not set up yet. Start a new Claude Code session so its startup hook can run, then try again.');
+  console.error('Qaid is not set up yet. Start a new Claude Code session so its startup hook can run, then try again.');
   process.exit(1);
 }
 const { main } = await import(pathToFileURL(cli).href);
@@ -1966,7 +1966,7 @@ export function installLauncher(dir, root) {
 }
 ```
 
-`plugins/claude-leader/lib/hook.mjs`:
+`plugins/qaid/lib/hook.mjs`:
 
 ```js
 import { stateDir, pluginRoot } from './platform.mjs';
@@ -1987,15 +1987,15 @@ export async function sessionStart({ env = process.env, now = Date.now } = {}) {
     const { line } = sessionNotice(cache, now());
     return {
       systemMessage: line,
-      hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `Claude Leader: ${line}` },
+      hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `Qaid: ${line}` },
     };
   } catch (e) {
-    return { systemMessage: `Claude Leader: the startup check failed (${e.message}). Run /claude-leader:doctor.` };
+    return { systemMessage: `Qaid: the startup check failed (${e.message}). Run /qaid:doctor.` };
   }
 }
 ```
 
-`plugins/claude-leader/hooks/hooks.json`:
+`plugins/qaid/hooks/hooks.json`:
 
 ```json
 {
@@ -2016,7 +2016,7 @@ export async function sessionStart({ env = process.env, now = Date.now } = {}) {
 }
 ```
 
-In `plugins/claude-leader/lib/cli.mjs`, add the import below the existing imports:
+In `plugins/qaid/lib/cli.mjs`, add the import below the existing imports:
 
 ```js
 import { sessionStart } from './hook.mjs';
@@ -2046,7 +2046,7 @@ Run: `npm run verify`
 Expected: `verify passed`.
 
 ```bash
-git add plugins/claude-leader/lib/launcher.mjs plugins/claude-leader/lib/hook.mjs plugins/claude-leader/hooks/hooks.json plugins/claude-leader/lib/cli.mjs tests/hook.test.mjs
+git add plugins/qaid/lib/launcher.mjs plugins/qaid/lib/hook.mjs plugins/qaid/hooks/hooks.json plugins/qaid/lib/cli.mjs tests/hook.test.mjs
 git commit -F - <<'EOF'
 Shows the Antigravity quota when a Claude Code session starts, and tells Claude the same numbers. A stable launcher keeps the plugin's commands working after every update.
 
@@ -2067,15 +2067,15 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/lib/statusline.mjs`
-- Modify: `plugins/claude-leader/lib/cli.mjs` (add the `statusline` command)
+- Create: `plugins/qaid/lib/statusline.mjs`
+- Modify: `plugins/qaid/lib/cli.mjs` (add the `statusline` command)
 - Test: `tests/statusline.test.mjs`
 
 **Interfaces:**
 
 - Consumes: `claudeConfigDir`, `stateDir`, `pluginRoot`, `readJson`, `readText`, `writeJsonAtomic`, `backupText`, `loadQuota`, `ageMs`, `statusSegment`, `runShell`, `launcherCommand`, and `installLauncher`.
 - Produces:
-  - `isClaudeLeaderStatusline(command) → boolean`
+  - `isQaidStatusline(command) → boolean`
   - `shouldRefresh(cache, now?) → boolean`
   - `renderStatusline({ env, stdinText, now }) → Promise<string>`
   - `installStatusline({ env }) → { ok, message }`
@@ -2140,7 +2140,7 @@ test('install writes the launcher command into a new settings file', (t) => {
   assert.equal(r.code, 0);
   const { statusLine } = readSettings(s);
   assert.equal(statusLine.type, 'command');
-  assert.match(statusLine.command, /^node ".*claude-leader\/bin\/qaid\.mjs" statusline$/);
+  assert.match(statusLine.command, /^node ".*qaid\/bin\/qaid\.mjs" statusline$/);
   assert.ok(fs.existsSync(path.join(s.stateDir, 'bin', 'qaid.mjs')));
 });
 
@@ -2201,7 +2201,7 @@ Expected: FAIL, because `statusline` is an unknown command (exit 64).
 
 - [ ] **Step 3: Write the module**
 
-`plugins/claude-leader/lib/statusline.mjs`:
+`plugins/qaid/lib/statusline.mjs`:
 
 ```js
 import fs from 'node:fs';
@@ -2216,9 +2216,9 @@ import { launcherCommand, installLauncher } from './launcher.mjs';
 
 const REFRESH_AFTER_MS = 5 * 60_000;
 const RETRY_AFTER_MS = 60_000;
-const OURS = /claude-leader[\\/]+bin[\\/]+qaid\.mjs"?\s+statusline/;
+const OURS = /qaid[\\/]+bin[\\/]+qaid\.mjs"?\s+statusline/;
 
-export function isClaudeLeaderStatusline(command) {
+export function isQaidStatusline(command) {
   return typeof command === 'string' && OURS.test(command);
 }
 
@@ -2250,7 +2250,7 @@ export async function renderStatusline({ env = process.env, stdinText = '', now 
   if (shouldRefresh(cache, now) && !refreshRunning(dir, now)) startBackgroundRefresh(env);
   const ours = statusSegment(cache, now, { color: true });
   const original = readJson(statePath(dir))?.original;
-  if (!original?.command || isClaudeLeaderStatusline(original.command)) return ours;
+  if (!original?.command || isQaidStatusline(original.command)) return ours;
   const r = await runShell(original.command, { input: stdinText, timeoutMs: 1500, env });
   const theirs = r.stdout.split(/\r?\n/)[0].trim();
   return theirs ? `${theirs} │ ${ours}` : ours;
@@ -2276,8 +2276,8 @@ export function installStatusline({ env = process.env } = {}) {
   installLauncher(dir, pluginRoot());
   const command = launcherCommand(dir, 'statusline');
   const current = settings.statusLine;
-  if (current?.command === command) return { ok: true, message: 'The Claude Leader status line is already installed.' };
-  const previous = isClaudeLeaderStatusline(current?.command) ? (readJson(statePath(dir))?.original ?? null) : (current ?? null);
+  if (current?.command === command) return { ok: true, message: 'The Qaid status line is already installed.' };
+  const previous = isQaidStatusline(current?.command) ? (readJson(statePath(dir))?.original ?? null) : (current ?? null);
   if (raw != null) backupText(dir, 'settings.json', raw);
   writeJsonAtomic(statePath(dir), { schemaVersion: 1, original: previous });
   settings.statusLine = { type: 'command', command, padding: previous?.padding ?? 0 };
@@ -2295,8 +2295,8 @@ export function uninstallStatusline({ env = process.env } = {}) {
   const file = path.join(claudeConfigDir(env), 'settings.json');
   const { raw, settings } = readSettings(file);
   if (!settings) return invalid(file);
-  if (!isClaudeLeaderStatusline(settings.statusLine?.command)) {
-    return { ok: false, message: "The current status line is not Claude Leader's, so it was left unchanged." };
+  if (!isQaidStatusline(settings.statusLine?.command)) {
+    return { ok: false, message: "The current status line is not Qaid's, so it was left unchanged." };
   }
   backupText(dir, 'settings.json', raw);
   const original = readJson(statePath(dir))?.original ?? null;
@@ -2308,7 +2308,7 @@ export function uninstallStatusline({ env = process.env } = {}) {
 }
 ```
 
-In `plugins/claude-leader/lib/cli.mjs`, add these imports:
+In `plugins/qaid/lib/cli.mjs`, add these imports:
 
 ```js
 import fs from 'node:fs';
@@ -2344,7 +2344,7 @@ Run: `npm run verify`
 Expected: `verify passed`.
 
 ```bash
-git add plugins/claude-leader/lib/statusline.mjs plugins/claude-leader/lib/cli.mjs tests/statusline.test.mjs
+git add plugins/qaid/lib/statusline.mjs plugins/qaid/lib/cli.mjs tests/statusline.test.mjs
 git commit -F - <<'EOF'
 Adds Antigravity quota to the Claude Code status line. It keeps any status line the user already has, refreshes in the background, and can be removed again.
 
@@ -2366,13 +2366,13 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/lib/doctor.mjs`
-- Modify: `plugins/claude-leader/lib/cli.mjs` (add `doctor`, `install-agy` and `update-agy`)
+- Create: `plugins/qaid/lib/doctor.mjs`
+- Modify: `plugins/qaid/lib/cli.mjs` (add `doctor`, `install-agy` and `update-agy`)
 - Test: `tests/doctor.test.mjs`
 
 **Interfaces:**
 
-- Consumes: `homeDir`, `stateDir`, `claudeConfigDir`, `resolveAgy`, `agyVersion`, `compareVersions`, `MIN_AGY_VERSION`, `installerCommand`, `readUsage`, `recordQuota`, `loadConfig`, `readJson`, `isClaudeLeaderStatusline`, and `runCommand`.
+- Consumes: `homeDir`, `stateDir`, `claudeConfigDir`, `resolveAgy`, `agyVersion`, `compareVersions`, `MIN_AGY_VERSION`, `installerCommand`, `readUsage`, `recordQuota`, `loadConfig`, `readJson`, `isQaidStatusline`, and `runCommand`.
 - Produces:
   - `findApp({ env, platform, exists }) → string|null`
   - `findIdeExtensions({ env }) → string[]`
@@ -2390,9 +2390,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sandbox, qaid } from './helpers.mjs';
-import { findApp } from '../plugins/claude-leader/lib/doctor.mjs';
+import { findApp } from '../plugins/qaid/lib/doctor.mjs';
 
-const noAgy = () => sandbox({ CLAUDE_LEADER_AGY_CMD: undefined, PATH: path.dirname(process.execPath), Path: undefined });
+const noAgy = () => sandbox({ QAID_AGY_CMD: undefined, PATH: path.dirname(process.execPath), Path: undefined });
 
 test('doctor is ready when agy is installed, current and signed in', (t) => {
   const s = sandbox(); t.after(s.cleanup);
@@ -2433,8 +2433,8 @@ test('doctor reports the App and the IDE extension when present', (t) => {
   fs.mkdirSync(path.join(s.home, '.vscode', 'extensions', 'google.google-antigravity-1.13.0'), { recursive: true });
   const report = JSON.parse(qaid(['doctor', '--json'], { env: s.env }).stdout);
   assert.match(report.checks.find((c) => c.id === 'ide').detail, /google\.google-antigravity-1\.13\.0/);
-  assert.equal(findApp({ env: { CLAUDE_LEADER_FAKE_HOME: '/h' }, platform: 'darwin', exists: (p) => p === '/Applications/Antigravity.app' }), '/Applications/Antigravity.app');
-  assert.equal(findApp({ env: { CLAUDE_LEADER_FAKE_HOME: '/h' }, platform: 'linux', exists: () => true }), null);
+  assert.equal(findApp({ env: { QAID_FAKE_HOME: '/h' }, platform: 'darwin', exists: (p) => p === '/Applications/Antigravity.app' }), '/Applications/Antigravity.app');
+  assert.equal(findApp({ env: { QAID_FAKE_HOME: '/h' }, platform: 'linux', exists: () => true }), null);
 });
 
 test('install-agy asks first and never runs the installer without --yes', (t) => {
@@ -2467,7 +2467,7 @@ Expected: FAIL with `Cannot find module` for `lib/doctor.mjs`.
 
 - [ ] **Step 3: Write the module and the commands**
 
-`plugins/claude-leader/lib/doctor.mjs`:
+`plugins/qaid/lib/doctor.mjs`:
 
 ```js
 import fs from 'node:fs';
@@ -2477,7 +2477,7 @@ import { resolveAgy, agyVersion, compareVersions, MIN_AGY_VERSION } from './loca
 import { readUsage, recordQuota } from './quota.mjs';
 import { loadConfig } from './refresh.mjs';
 import { readJson } from './state.mjs';
-import { isClaudeLeaderStatusline } from './statusline.mjs';
+import { isQaidStatusline } from './statusline.mjs';
 
 export function findApp({ env = process.env, platform = process.platform, exists = fs.existsSync } = {}) {
   const home = homeDir(env);
@@ -2540,8 +2540,8 @@ export async function runDoctor({ env = process.env } = {}) {
   add({ id: 'ide', ok: true, blocking: false, detail: extensions.length ? `IDE extension: ${extensions.map((p) => path.basename(p)).join(', ')}` : 'IDE extension: not installed (optional)' });
 
   const settings = readJson(path.join(claudeConfigDir(env), 'settings.json'), {}) ?? {};
-  const statusline = isClaudeLeaderStatusline(settings.statusLine?.command);
-  add({ id: 'statusline', ok: true, blocking: false, detail: statusline ? 'Status line: installed' : 'Status line: not installed (run /claude-leader:statusline)' });
+  const statusline = isQaidStatusline(settings.statusLine?.command);
+  add({ id: 'statusline', ok: true, blocking: false, detail: statusline ? 'Status line: installed' : 'Status line: not installed (run /qaid:statusline)' });
 
   return { ok: checks.every((c) => c.ok || !c.blocking), checks };
 }
@@ -2563,7 +2563,7 @@ export function formatDoctor(report) {
 }
 ```
 
-In `plugins/claude-leader/lib/cli.mjs`, replace the line `import { refreshQuota } from './refresh.mjs';` with:
+In `plugins/qaid/lib/cli.mjs`, replace the line `import { refreshQuota } from './refresh.mjs';` with:
 
 ```js
 import { refreshQuota, loadConfig } from './refresh.mjs';
@@ -2601,13 +2601,13 @@ Then add these entries to `COMMANDS`, after `statusline`:
     if (r.stdout.trim()) out(r.stdout.trim());
     if (r.stderr.trim()) err(r.stderr.trim());
     if (r.code !== 0) {
-      err('The installer failed. Run /claude-leader:doctor for details.');
+      err('The installer failed. Run /qaid:doctor for details.');
       return 1;
     }
     const after = resolveAgy({ env, config: loadConfig(env) });
     out(after
       ? `Installed: ${after.command[0]}. Next, run agy once in a terminal to sign in.`
-      : 'The installer finished, but agy is not in the usual places yet. Open a new terminal, then run /claude-leader:doctor.');
+      : 'The installer finished, but agy is not in the usual places yet. Open a new terminal, then run /qaid:doctor.');
     return after ? 0 : 1;
   },
 
@@ -2635,7 +2635,7 @@ Run: `npm run verify`
 Expected: `verify passed`.
 
 ```bash
-git add plugins/claude-leader/lib/doctor.mjs plugins/claude-leader/lib/cli.mjs tests/doctor.test.mjs
+git add plugins/qaid/lib/doctor.mjs plugins/qaid/lib/cli.mjs tests/doctor.test.mjs
 git commit -F - <<'EOF'
 Adds a setup check that finds Antigravity as a command-line tool, desktop app or editor extension, says what is missing, and installs or updates the command-line tool when the user agrees.
 
@@ -2653,13 +2653,13 @@ EOF
 
 **Files:**
 
-- Create: `plugins/claude-leader/commands/usage.md`, `plugins/claude-leader/commands/doctor.md`, `plugins/claude-leader/commands/statusline.md`, `README.md`, `tests/live.test.mjs`
+- Create: `plugins/qaid/commands/usage.md`, `plugins/qaid/commands/doctor.md`, `plugins/qaid/commands/statusline.md`, `README.md`, `tests/live.test.mjs`
 - Test: `tests/commands.test.mjs`
 
 **Interfaces:**
 
-- Consumes: the launcher path `~/.claude/claude-leader/bin/qaid.mjs` from Task 8, and every CLI command from Tasks 7–10.
-- Produces: the slash commands `/claude-leader:usage`, `/claude-leader:doctor` and `/claude-leader:statusline`.
+- Consumes: the launcher path `~/.claude/qaid/bin/qaid.mjs` from Task 8, and every CLI command from Tasks 7–10.
+- Produces: the slash commands `/qaid:usage`, `/qaid:doctor` and `/qaid:statusline`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -2672,10 +2672,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pluginDir } from './helpers.mjs';
 
-const LAUNCHER = 'node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/claude-leader/bin/qaid.mjs"';
+const LAUNCHER = 'node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs"';
 
 for (const name of ['usage', 'doctor', 'statusline']) {
-  test(`/claude-leader:${name} has a description and runs qaid through the launcher`, () => {
+  test(`/qaid:${name} has a description and runs qaid through the launcher`, () => {
     const text = fs.readFileSync(path.join(pluginDir, 'commands', `${name}.md`), 'utf8');
     const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? '';
     assert.match(frontmatter, /^description: .+$/m);
@@ -2688,13 +2688,13 @@ for (const name of ['usage', 'doctor', 'statusline']) {
 `tests/live.test.mjs`:
 
 ```js
-// Talks to the real agy. Skipped unless CLAUDE_LEADER_LIVE=1. Costs no model tokens.
+// Talks to the real agy. Skipped unless QAID_LIVE=1. Costs no model tokens.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveAgy, agyVersion, compareVersions, MIN_AGY_VERSION } from '../plugins/claude-leader/lib/locate.mjs';
-import { readUsage } from '../plugins/claude-leader/lib/quota.mjs';
+import { resolveAgy, agyVersion, compareVersions, MIN_AGY_VERSION } from '../plugins/qaid/lib/locate.mjs';
+import { readUsage } from '../plugins/qaid/lib/quota.mjs';
 
-const live = process.env.CLAUDE_LEADER_LIVE === '1';
+const live = process.env.QAID_LIVE === '1';
 
 test('the real agy is current and its /usage output still parses', { skip: !live }, async () => {
   const agy = resolveAgy();
@@ -2716,7 +2716,7 @@ Expected: FAIL with `ENOENT` for `commands/usage.md`.
 
 - [ ] **Step 3: Write the commands and the README**
 
-`plugins/claude-leader/commands/usage.md`:
+`plugins/qaid/commands/usage.md`:
 
 ```markdown
 ---
@@ -2726,38 +2726,38 @@ allowed-tools: Bash(node:*)
 
 Run this with the Bash tool:
 
-node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/claude-leader/bin/qaid.mjs" usage --refresh
+node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs" usage --refresh
 
-In PowerShell, run instead: node "$env:USERPROFILE\.claude\claude-leader\bin\qaid.mjs" usage --refresh
+In PowerShell, run instead: node "$env:USERPROFILE\.claude\qaid\bin\qaid.mjs" usage --refresh
 
 Show the output to the user exactly as printed, inside a code block. If any group is below 20%, add one sentence naming it and when it resets. Say nothing else.
 ```
 
-`plugins/claude-leader/commands/doctor.md`:
+`plugins/qaid/commands/doctor.md`:
 
 ```markdown
 ---
-description: Check the Claude Leader and Antigravity setup, and fix what is missing
+description: Check the Qaid and Antigravity setup, and fix what is missing
 allowed-tools: Bash(node:*)
 ---
 
 Run this with the Bash tool:
 
-node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/claude-leader/bin/qaid.mjs" doctor
+node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs" doctor
 
-In PowerShell, run instead: node "$env:USERPROFILE\.claude\claude-leader\bin\qaid.mjs" doctor
+In PowerShell, run instead: node "$env:USERPROFILE\.claude\qaid\bin\qaid.mjs" doctor
 
 Show the output to the user inside a code block. Then handle each item marked ✗, one at a time:
 
 - **Antigravity CLI not found:** ask the user whether to run the official Antigravity installer, and show the installer command from `qaid install-agy` (run it without `--yes` first; it only prints the command). Run `qaid install-agy --yes` only after the user agrees.
 - **agy version too old:** ask the user, then run `qaid update-agy`.
 - **Quota could not be read** (usually not signed in): tell the user to run `agy` once in their own terminal and finish the browser sign-in. You cannot do this for them.
-- **Status line not installed** (marked !): offer `/claude-leader:statusline`.
+- **Status line not installed** (marked !): offer `/qaid:statusline`.
 
 After any fix, run doctor again and show the new result.
 ```
 
-`plugins/claude-leader/commands/statusline.md`:
+`plugins/qaid/commands/statusline.md`:
 
 ```markdown
 ---
@@ -2768,15 +2768,15 @@ argument-hint: "[remove]"
 
 If the arguments say remove or uninstall, run this with the Bash tool:
 
-node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/claude-leader/bin/qaid.mjs" statusline uninstall
+node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs" statusline uninstall
 
 Otherwise run:
 
-node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/claude-leader/bin/qaid.mjs" statusline install
+node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs" statusline install
 
-In PowerShell, use "$env:USERPROFILE\.claude\claude-leader\bin\qaid.mjs" in place of the path above.
+In PowerShell, use "$env:USERPROFILE\.claude\qaid\bin\qaid.mjs" in place of the path above.
 
-Tell the user the result in one sentence. When it installed, add that the status line updates on the next message, and that their settings were backed up in ~/.claude/claude-leader/backups.
+Tell the user the result in one sentence. When it installed, add that the status line updates on the next message, and that their settings were backed up in ~/.claude/qaid/backups.
 
 Arguments: $ARGUMENTS
 ```
@@ -2784,33 +2784,33 @@ Arguments: $ARGUMENTS
 `README.md`:
 
 ````markdown
-# Claude Leader (قائد)
+# Qaid (قائد)
 
 Claude plans and reviews; Antigravity models implement.
 
-Claude Leader is a Claude Code plugin. It lets Claude Opus act as the leader of your Antigravity models: Hydrogen, Neon, Carbon and the rest. Claude writes the plan and reviews the work, and Antigravity does the implementation on its own quota.
+Qaid is a Claude Code plugin. It lets Claude Opus act as the leader of your Antigravity models: Hydrogen, Neon, Carbon and the rest. Claude writes the plan and reviews the work, and Antigravity does the implementation on its own quota.
 
-> **Status: phase 1 of 5.** This version shows your Antigravity quota everywhere and checks your setup. Dispatching work to Antigravity arrives in phase 3. See [the roadmap](docs/superpowers/plans/2026-11-28-claude-leader-roadmap.md).
+> **Status: phase 1 of 5.** This version shows your Antigravity quota everywhere and checks your setup. Dispatching work to Antigravity arrives in phase 3. See [the roadmap](docs/superpowers/plans/2026-11-28-qaid-roadmap.md).
 
 ## What phase 1 gives you
 
-- **Quota at a glance**: the five-hour and weekly limits for each Antigravity model group, shown in the status line, when a session starts, and in `/claude-leader:usage`. Reading it costs no tokens.
-- **A setup check**: `/claude-leader:doctor` finds Antigravity as a CLI, desktop app or editor extension, and installs or updates the CLI when you agree.
+- **Quota at a glance**: the five-hour and weekly limits for each Antigravity model group, shown in the status line, when a session starts, and in `/qaid:usage`. Reading it costs no tokens.
+- **A setup check**: `/qaid:doctor` finds Antigravity as a CLI, desktop app or editor extension, and installs or updates the CLI when you agree.
 
 ## Install
 
 Requires Claude Code and Node.js 20 or newer.
 
 ```text
-/plugin marketplace add <owner>/claude-leader
-/plugin install claude-leader@claude-leader
+/plugin marketplace add <owner>/qaid
+/plugin install qaid@qaid
 ```
 
-Start a new session, then run `/claude-leader:doctor` and `/claude-leader:statusline`.
+Start a new session, then run `/qaid:doctor` and `/qaid:statusline`.
 
 ## Privacy
 
-Claude Leader sends nothing anywhere. It runs your local `agy` to read quota and keeps its files in `~/.claude/claude-leader/`.
+Qaid sends nothing anywhere. It runs your local `agy` to read quota and keeps its files in `~/.claude/qaid/`.
 
 ## License
 
@@ -2824,24 +2824,24 @@ Expected: every suite passes, the live test shows as skipped, and the last line 
 
 - [ ] **Step 5: Run the live contract test against the real agy**
 
-Run: `CLAUDE_LEADER_LIVE=1 node --test tests/live.test.mjs`
+Run: `QAID_LIVE=1 node --test tests/live.test.mjs`
 Expected: 1 test passes. If it fails, the real `/usage` output has changed shape. Record the output in `tests/fixtures/` and fix `parseUsage` before continuing.
 
 - [ ] **Step 6: Install the plugin in Claude Code from this folder and check it by hand**
 
-1. In Claude Code, run `/plugin marketplace add /Users/abdulazizhafiz/Documents/Claude-Master-Antigravity`, then `/plugin install claude-leader@claude-leader`, then restart Claude Code.
+1. In Claude Code, run `/plugin marketplace add /Users/abdulazizhafiz/Documents/Claude-Master-Antigravity`, then `/plugin install qaid@qaid`, then restart Claude Code.
 2. Start a session. Expected: a line beginning `Antigravity quota: Gem 5h`.
-3. Run `/claude-leader:doctor`. Expected: `Ready.`
-4. Run `/claude-leader:usage`. Expected: the report with bars for Gemini and Claude+GPT.
-5. Run `/claude-leader:statusline`. Expected: after the next message, the status line shows `AG Gem … │ C+G …`.
-6. Run `/claude-leader:statusline remove`. Expected: the status line disappears, and `~/.claude/settings.json` has no `statusLine` key.
+3. Run `/qaid:doctor`. Expected: `Ready.`
+4. Run `/qaid:usage`. Expected: the report with bars for Gemini and Claude+GPT.
+5. Run `/qaid:statusline`. Expected: after the next message, the status line shows `AG Gem … │ C+G …`.
+6. Run `/qaid:statusline remove`. Expected: the status line disappears, and `~/.claude/settings.json` has no `statusLine` key.
 
 Write down anything that differs from the expected results in the pull request description.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add plugins/claude-leader/commands README.md tests/commands.test.mjs tests/live.test.mjs
+git add plugins/qaid/commands README.md tests/commands.test.mjs tests/live.test.mjs
 git commit -F - <<'EOF'
 Adds the usage, doctor and status line commands to Claude Code and a README for the first phase, so the plugin can be installed and used end to end.
 
@@ -2856,4 +2856,4 @@ EOF
 
 - [ ] **Step 8: Open the phase 1 pull request**
 
-Push `ft/claude-leader`, then open the pull request `Merging ft/claude-leader into dev` with the body built as [docs/git-guide.md](../../git-guide.md) describes. Pushing needs the GitHub repository from phase 5. Until it exists, the user may choose to review the branch locally instead.
+Push `ft/qaid`, then open the pull request `Merging ft/qaid into dev` with the body built as [docs/git-guide.md](../../git-guide.md) describes. Pushing needs the GitHub repository from phase 5. Until it exists, the user may choose to review the branch locally instead.

@@ -51,7 +51,7 @@ test('install writes the launcher command into a new settings file', (t) => {
   assert.equal(r.code, 0);
   const { statusLine } = readSettings(s);
   assert.equal(statusLine.type, 'command');
-  assert.match(statusLine.command, /^node ".*claude-leader\/bin\/qaid\.mjs" statusline$/);
+  assert.match(statusLine.command, /^node ".*qaid\/bin\/qaid\.mjs" statusline$/);
   assert.ok(fs.existsSync(path.join(s.stateDir, 'bin', 'qaid.mjs')));
 });
 

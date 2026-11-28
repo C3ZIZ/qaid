@@ -10,9 +10,9 @@ import { launcherCommand, installLauncher } from './launcher.mjs';
 
 const REFRESH_AFTER_MS = 5 * 60_000;
 const RETRY_AFTER_MS = 60_000;
-const OURS = /claude-leader[\\/]+bin[\\/]+qaid\.mjs"?\s+statusline/;
+const OURS = /qaid[\\/]+bin[\\/]+qaid\.mjs"?\s+statusline/;
 
-export function isClaudeLeaderStatusline(command) {
+export function isQaidStatusline(command) {
   return typeof command === 'string' && OURS.test(command);
 }
 
@@ -44,7 +44,7 @@ export async function renderStatusline({ env = process.env, stdinText = '', now 
   if (shouldRefresh(cache, now) && !refreshRunning(dir, now)) startBackgroundRefresh(env);
   const ours = statusSegment(cache, now, { color: true });
   const original = readJson(statePath(dir))?.original;
-  if (!original?.command || isClaudeLeaderStatusline(original.command)) return ours;
+  if (!original?.command || isQaidStatusline(original.command)) return ours;
   const r = await runShell(original.command, { input: stdinText, timeoutMs: 1500, env });
   const theirs = r.stdout.split(/\r?\n/)[0].trim();
   return theirs ? `${theirs} │ ${ours}` : ours;
@@ -70,8 +70,8 @@ export function installStatusline({ env = process.env } = {}) {
   installLauncher(dir, pluginRoot());
   const command = launcherCommand(dir, 'statusline');
   const current = settings.statusLine;
-  if (current?.command === command) return { ok: true, message: 'The Claude Leader status line is already installed.' };
-  const previous = isClaudeLeaderStatusline(current?.command) ? (readJson(statePath(dir))?.original ?? null) : (current ?? null);
+  if (current?.command === command) return { ok: true, message: 'The Qaid status line is already installed.' };
+  const previous = isQaidStatusline(current?.command) ? (readJson(statePath(dir))?.original ?? null) : (current ?? null);
   if (raw != null) backupText(dir, 'settings.json', raw);
   writeJsonAtomic(statePath(dir), { schemaVersion: 1, original: previous });
   settings.statusLine = { type: 'command', command, padding: previous?.padding ?? 0 };
@@ -89,8 +89,8 @@ export function uninstallStatusline({ env = process.env } = {}) {
   const file = path.join(claudeConfigDir(env), 'settings.json');
   const { raw, settings } = readSettings(file);
   if (!settings) return invalid(file);
-  if (!isClaudeLeaderStatusline(settings.statusLine?.command)) {
-    return { ok: false, message: "The current status line is not Claude Leader's, so it was left unchanged." };
+  if (!isQaidStatusline(settings.statusLine?.command)) {
+    return { ok: false, message: "The current status line is not Qaid's, so it was left unchanged." };
   }
   backupText(dir, 'settings.json', raw);
   const original = readJson(statePath(dir))?.original ?? null;

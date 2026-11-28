@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const pluginDir = path.join(root, 'plugins', 'claude-leader');
+export const pluginDir = path.join(root, 'plugins', 'qaid');
 export const qaidBin = path.join(pluginDir, 'bin', 'qaid.mjs');
 export const fakeAgy = path.join(root, 'tests', 'fixtures', 'fake-agy.mjs');
 
@@ -15,11 +15,11 @@ export function sandbox(extraEnv = {}) {
   const logFile = path.join(home, 'agy-calls.log');
   const env = {
     ...process.env,
-    CLAUDE_LEADER_FAKE_HOME: home,
+    QAID_FAKE_HOME: home,
     CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
-    CLAUDE_LEADER_HOME: path.join(home, '.claude', 'claude-leader'),
+    QAID_HOME: path.join(home, '.claude', 'qaid'),
     LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
-    CLAUDE_LEADER_AGY_CMD: JSON.stringify([process.execPath, fakeAgy]),
+    QAID_AGY_CMD: JSON.stringify([process.execPath, fakeAgy]),
     FAKE_AGY_MODE: 'account',
     FAKE_AGY_LOG: logFile,
     ...extraEnv,
@@ -29,7 +29,7 @@ export function sandbox(extraEnv = {}) {
     home,
     env,
     logFile,
-    stateDir: env.CLAUDE_LEADER_HOME,
+    stateDir: env.QAID_HOME,
     configDir: env.CLAUDE_CONFIG_DIR,
     cleanup: () => fs.rmSync(home, { recursive: true, force: true }),
   };

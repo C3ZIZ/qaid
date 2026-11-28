@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sandbox, qaid } from './helpers.mjs';
-import { findApp } from '../plugins/claude-leader/lib/doctor.mjs';
+import { findApp } from '../plugins/qaid/lib/doctor.mjs';
 
-const noAgy = () => sandbox({ CLAUDE_LEADER_AGY_CMD: undefined, PATH: path.dirname(process.execPath), Path: undefined });
+const noAgy = () => sandbox({ QAID_AGY_CMD: undefined, PATH: path.dirname(process.execPath), Path: undefined });
 
 test('doctor is ready when agy is installed, current and signed in', (t) => {
   const s = sandbox(); t.after(s.cleanup);
@@ -46,8 +46,8 @@ test('doctor reports the App and the IDE extension when present', (t) => {
   fs.mkdirSync(path.join(s.home, '.vscode', 'extensions', 'google.google-antigravity-1.13.0'), { recursive: true });
   const report = JSON.parse(qaid(['doctor', '--json'], { env: s.env }).stdout);
   assert.match(report.checks.find((c) => c.id === 'ide').detail, /google\.google-antigravity-1\.13\.0/);
-  assert.equal(findApp({ env: { CLAUDE_LEADER_FAKE_HOME: '/h' }, platform: 'darwin', exists: (p) => p === '/Applications/Antigravity.app' }), '/Applications/Antigravity.app');
-  assert.equal(findApp({ env: { CLAUDE_LEADER_FAKE_HOME: '/h' }, platform: 'linux', exists: () => true }), null);
+  assert.equal(findApp({ env: { QAID_FAKE_HOME: '/h' }, platform: 'darwin', exists: (p) => p === '/Applications/Antigravity.app' }), '/Applications/Antigravity.app');
+  assert.equal(findApp({ env: { QAID_FAKE_HOME: '/h' }, platform: 'linux', exists: () => true }), null);
 });
 
 test('install-agy asks first and never runs the installer without --yes', (t) => {

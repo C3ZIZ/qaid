@@ -5,7 +5,7 @@ import { resolveAgy, agyVersion, compareVersions, MIN_AGY_VERSION } from './loca
 import { readUsage, recordQuota } from './quota.mjs';
 import { loadConfig } from './refresh.mjs';
 import { readJson } from './state.mjs';
-import { isClaudeLeaderStatusline } from './statusline.mjs';
+import { isQaidStatusline } from './statusline.mjs';
 
 export function findApp({ env = process.env, platform = process.platform, exists = fs.existsSync } = {}) {
   const home = homeDir(env);
@@ -68,8 +68,8 @@ export async function runDoctor({ env = process.env } = {}) {
   add({ id: 'ide', ok: true, blocking: false, detail: extensions.length ? `IDE extension: ${extensions.map((p) => path.basename(p)).join(', ')}` : 'IDE extension: not installed (optional)' });
 
   const settings = readJson(path.join(claudeConfigDir(env), 'settings.json'), {}) ?? {};
-  const statusline = isClaudeLeaderStatusline(settings.statusLine?.command);
-  add({ id: 'statusline', ok: true, blocking: false, detail: statusline ? 'Status line: installed' : 'Status line: not installed (run /claude-leader:statusline)' });
+  const statusline = isQaidStatusline(settings.statusLine?.command);
+  add({ id: 'statusline', ok: true, blocking: false, detail: statusline ? 'Status line: installed' : 'Status line: not installed (run /qaid:statusline)' });
 
   return { ok: checks.every((c) => c.ok || !c.blocking), checks };
 }

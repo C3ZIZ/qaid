@@ -17,6 +17,6 @@ export async function refreshQuota({ env = process.env, timeoutMs = 30_000 } = {
   const agy = resolveAgy({ env, config: loadConfig(env) });
   const result = agy
     ? await readUsage(agy, { timeoutMs, cwd: dir, env })
-    : { status: 'error', error: 'The Antigravity CLI (agy) was not found. Run /claude-leader:doctor.' };
+    : { status: 'error', error: 'The Antigravity CLI (agy) was not found. Run /qaid:doctor.' };
   return recordQuota(dir, result);
 }

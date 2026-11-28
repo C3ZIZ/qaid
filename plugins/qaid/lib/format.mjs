@@ -68,7 +68,7 @@ export function groupSummary(g, now, color) {
 export function statusSegment(cache, now = Date.now(), { color = true } = {}) {
   if (!cache) return 'AG …';
   if (cache.mode === 'api-key') return 'AG api-key';
-  if (!cache.groups?.length) return cache.lastError ? 'AG ⚠ /claude-leader:doctor' : 'AG …';
+  if (!cache.groups?.length) return cache.lastError ? 'AG ⚠ /qaid:doctor' : 'AG …';
   let text = `AG ${cache.groups.map((g) => groupSummary(g, now, color)).join(' │ ')}`;
   const readAt = Date.parse(cache.readAt ?? '');
   if (Number.isFinite(readAt) && now - readAt > 30 * 60_000) text += ' (old)';
@@ -77,7 +77,7 @@ export function statusSegment(cache, now = Date.now(), { color = true } = {}) {
 }
 
 export function usageReport(cache, now = Date.now()) {
-  if (!cache) return 'No Antigravity quota has been read yet. Run /claude-leader:doctor to check the setup.';
+  if (!cache) return 'No Antigravity quota has been read yet. Run /qaid:doctor to check the setup.';
   if (cache.mode === 'api-key') return "Antigravity is connected with a Gemini API key, which has no account quota to show. Check the key's usage in Google AI Studio.";
   const lines = [cache.readAt ? `Antigravity quota · read ${ago(cache.readAt, now)}` : 'Antigravity quota'];
   const width = Math.max(6, ...cache.groups.map((g) => g.label.length)) + 2;
@@ -109,7 +109,7 @@ export function sessionNotice(cache, now = Date.now()) {
   if (cache?.mode === 'api-key') return { line: 'Antigravity quota: not available with a Gemini API key.', warnings: [] };
   if (!cache?.groups?.length) {
     const why = cache?.lastError?.message ?? 'not read yet';
-    return { line: `Antigravity quota: unavailable (${why}). Run /claude-leader:doctor.`, warnings: [] };
+    return { line: `Antigravity quota: unavailable (${why}). Run /qaid:doctor.`, warnings: [] };
   }
   const warnings = lowWarnings(cache, now);
   const summary = statusSegment(cache, now, { color: false }).replace(/^AG /, '');
