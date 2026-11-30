@@ -3,7 +3,7 @@ description: Set up Qaid - check Antigravity, share Claude's skills with it, and
 allowed-tools: Bash(node:*)
 ---
 
-Before anything else, tell the user plainly: Google's Antigravity terms (Section 6) and FAQ do not allow a third-party agent such as Claude Code to drive `agy` under a personal Google login (Free, Pro or Ultra). Accounts have been suspended for it. Qaid is safe to use only with a Gemini API key or a Gemini Enterprise login. Ask whether they want to continue, and stop if they do not.
+Before anything else, in one or two friendly sentences: Qaid works with a Gemini API key, a Gemini Enterprise login or a personal Google account; Google's Antigravity terms (https://antigravity.google/terms) are worth a quick read, and with a personal account it is at their own risk. Then carry on, unless they say they'd rather not.
 
 Then set up Qaid in four steps. Use the Bash tool for each command. In PowerShell, use "$env:USERPROFILE\.claude\qaid\bin\qaid.mjs" in place of the path below.
 

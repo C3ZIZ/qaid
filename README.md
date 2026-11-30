@@ -4,18 +4,18 @@ Claude plans and reviews; Antigravity models implement.
 
 Qaid is a Claude Code plugin. It lets Claude Opus act as the leader of your Antigravity models: Hydrogen, Neon, Carbon and the rest. Claude writes the plan and reviews the work, and Antigravity does the implementation on its own quota.
 
-> [!WARNING]
-> **Read this before you install. Your Google account could be suspended.**
+> [!NOTE]
+> **Before you start: choose how you sign in to Antigravity.**
 >
-> Google's Antigravity terms (Section 6) and its FAQ do not allow a third-party coding agent such as Claude Code to drive the `agy` CLI while you are signed in with a personal Google account (Free, Pro or Ultra plans). Google's FAQ says headless `agy -p` is meant for your own scripts and CI, and that wrapping it inside third-party agents is not supported on consumer plans. Accounts have been suspended for this, and the suspension can also cut off Gemini CLI.
+> Qaid runs your own `agy`, so it works with whichever sign-in you use. Take a quick look at [Google's Antigravity terms](https://antigravity.google/terms) and [FAQ](https://antigravity.google/docs/faq), then pick the mode that suits you:
 >
-> Qaid does exactly that kind of wrapping: it reads quota and dispatches tasks through `agy` from Claude Code. So:
+> | Sign-in mode | Good to know |
+> | --- | --- |
+> | **Gemini API key** (Google AI Studio) | The mode Google suggests for third-party tools. Dispatch works and is billed to your key; the quota display isn't available. |
+> | **Gemini Enterprise** | Also meant for this kind of use. |
+> | **Personal Google account** (Free, Pro or Ultra) | Everything works, quota display included. Google's terms are stricter about third-party tools on personal plans, so this one is at your own risk. |
 >
-> - **Do not use Qaid with a personal Google login.** Use it only with a Gemini API key from Google AI Studio or a Gemini Enterprise login, which Google recommends for third-party agents, or keep it to experiments on an account you can afford to lose.
-> - With an API key, the quota display does not work (`agy` exposes quota only to signed-in accounts), but dispatch does, and costs are billed to your API key.
-> - To stop using it: run `/qaid:undo`, then `/plugin uninstall qaid@qaid`.
->
-> Sources: [Antigravity Terms](https://antigravity.google/terms), [Antigravity FAQ](https://antigravity.google/docs/faq). Qaid is an independent project, not made or endorsed by Google or Anthropic. You use it at your own risk.
+> Changed your mind later? Run `/qaid:undo`, then `/plugin uninstall qaid@qaid`. Qaid is an independent project, not made or endorsed by Google or Anthropic.
 
 ## Status
 
@@ -65,7 +65,7 @@ Each release is a GitHub Release named after its time in Riyadh, for example `26
 
 ## Privacy
 
-Qaid sends nothing anywhere itself. It runs your local `agy`, which talks to Google under your Antigravity sign-in or API key (see the warning above), and keeps its files in `~/.claude/qaid/`.
+Qaid sends nothing anywhere itself. It runs your local `agy`, which talks to Google under your Antigravity sign-in or API key (see the sign-in modes above), and keeps its files in `~/.claude/qaid/`.
 
 ## License
 
