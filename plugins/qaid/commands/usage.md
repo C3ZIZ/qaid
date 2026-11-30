@@ -9,4 +9,4 @@ node "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/qaid/bin/qaid.mjs" usage --refresh
 
 In PowerShell, run instead: node "$env:USERPROFILE\.claude\qaid\bin\qaid.mjs" usage --refresh
 
-Show the output to the user exactly as printed, inside a code block. If any group is below 20%, add one sentence naming it and when it resets. Say nothing else.
+This reads live quota only when the user turned automatic checks on; otherwise it shows the last reading and says how to see quota in Antigravity. Show the output to the user exactly as printed, inside a code block. If any group is below 20%, add one sentence naming it and when it resets. Say nothing else.

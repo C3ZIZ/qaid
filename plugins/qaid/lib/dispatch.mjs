@@ -14,6 +14,7 @@ import { runAgent, schemaPath } from './agent.mjs';
 import { installGuard } from './guard.mjs';
 import { appendLedger, startRun, endRun } from './ledger.mjs';
 import { loadSyncState } from './agy-config.mjs';
+import { checkMode, autoChecks } from './access.mjs';
 
 const MAX_FIX_ROUNDS = 2;
 
@@ -25,6 +26,8 @@ function checkId(id) {
 function taskFile(env, repo, id) {
   return path.join(path.dirname(taskPaths(env, repo, id).dir), `${id}.task.json`);
 }
+
+const briefFile = (env, repo, id) => path.join(path.dirname(taskPaths(env, repo, id).dir), `${id}.brief.md`);
 
 function saveState(env, state) {
   writeJsonAtomic(taskFile(env, state.repo, state.task.id), state);
@@ -53,6 +56,43 @@ export function implementerPrompt(brief, previousModel) {
     lines.push('', '## Earlier work', `Another model (${previousModel}) already worked on this task. Its partial work is in this folder (see git diff against the task base). Continue from it instead of starting over.`);
   }
   return lines.join('\n');
+}
+
+/** The brief the user gives Antigravity in handoff mode. */
+export function handoffPrompt(brief, notes) {
+  const lines = [
+    brief,
+    '',
+    '## How to work',
+    '- Work only inside the current folder, which is a git worktree made for this task. Do not change files anywhere else.',
+    '- Never write to ~/.claude, ~/.agents or ~/.ssh, and never print, copy or commit secret values.',
+    '- Do not commit. Leave your changes in the working tree.',
+    '- Use the skills the task names. Run the checks it names before you finish, and say which ones you ran.',
+  ];
+  if (notes) lines.push('', '## Changes Claude asks for after reviewing the work so far', 'The earlier work is in this folder. Continue from it.', '', notes);
+  return lines.join('\n');
+}
+
+/** The models to route against. agy is asked for the list only when this run may use it. */
+/** Whether this run may start agy: full, api with an API key or Cloud sign-in, or no mode with automatic checks on. */
+function mayRunAgy(mode, env) {
+  if (mode === 'full') return true;
+  if (mode === 'api') return checkMode('api', env).ok;
+  return !mode && autoChecks(env);
+}
+
+async function modelsFor({ env, mode, dir, routing }) {
+  const useAgy = mayRunAgy(mode, env);
+  const agy = useAgy ? resolveAgy({ env, config: loadConfig(env) }) : null;
+  const models = await currentModels({ agy, env, dir });
+  if (models.length || mode !== 'handoff') return models;
+  // The user picks the model in Antigravity, so suggest from the routing table itself.
+  return [...new Set(Object.values(routing.profiles ?? {}).flat())].map((id) => ({ id, name: id }));
+}
+
+function requireMode(mode, env) {
+  const m = checkMode(mode, env);
+  if (!m.ok) throw new Error(m.error);
 }
 
 function fixPrompt(title, items) {
@@ -160,9 +200,59 @@ async function finish(ctx, state, status, quotaBefore) {
   };
 }
 
+function handoffResult(state, file) {
+  return {
+    id: state.task.id, status: 'handoff', mode: 'handoff', model: state.model, branch: state.branch, worktree: state.worktree, base: state.base, briefFile: file,
+    instructions: `Open ${state.worktree} in Antigravity (the App, the editor, or agy in a terminal there)${state.model ? `, choose ${state.model}` : ''}, and give it the task in ${file}. When Antigravity finishes, tell Claude, and Claude runs: qaid collect --id ${state.task.id}`,
+    notes: state.notes,
+  };
+}
+
+/** Handoff mode: prepare the worktree and the brief. The user runs Antigravity; Qaid never does. */
+async function handoff({ env, repo, task, brief }) {
+  const root = repoRoot(repo);
+  const dir = stateDir(env);
+  fs.mkdirSync(dir, { recursive: true });
+  const routing = loadRouting(env);
+  const models = await modelsFor({ env, mode: 'handoff', dir, routing });
+  const pick = route(task, { routing, models, quota: loadQuota(dir) });
+  const saved = readJson(taskFile(env, root, task.id));
+  const w = createWorktree({ env, repo: root, id: task.id, base: saved?.base });
+  const state = {
+    repo: root, task, brief, mode: 'handoff', worktree: w.dir, branch: w.branch, base: w.base, model: pick.model, group: pick.group ?? null, conversationId: null,
+    rounds: 0, attempts: [], usage: [], reviews: [], notes: [], gate0: null, review: null, report: null, mainBefore: mainStatus(root),
+  };
+  if (w.reused) state.notes.push('continued in the existing worktree for this task');
+  if (state.mainBefore) state.notes.push('the main checkout has uncommitted changes; the task works from the last commit and cannot see them');
+  const file = briefFile(env, root, task.id);
+  fs.writeFileSync(file, handoffPrompt(brief));
+  saveState(env, state);
+  return handoffResult(state, file);
+}
+
+/** Handoff mode, after the user ran Antigravity: Gate 0 and the main-checkout check, then Claude reviews. */
+export async function collect({ env = process.env, repo, id }) {
+  const state = loadTask(env, repo, id);
+  if (state.mode !== 'handoff') throw new Error(`task "${id}" was not handed off; its dispatch result already holds the checks and the review`);
+  const g = await gate0({ dir: state.worktree, base: state.base, checks: state.task.checks ?? [], allow: state.task.allow ?? [], env });
+  const outside = newChanges(state.mainBefore, mainStatus(state.repo));
+  if (outside.length) {
+    g.problems.push(`changed files in the main checkout: ${outside.join(', ')}`);
+    g.ok = false;
+  }
+  const status = g.ok ? 'ready' : 'checks-failed';
+  saveState(env, { ...state, gate0: g, status });
+  return {
+    id, status, mode: 'handoff', model: state.model, branch: state.branch, worktree: state.worktree, base: state.base,
+    files: g.files, gate0: g, report: null, review: null, notes: [],
+  };
+}
+
 /** Run one task: route, implement, Gate 0, Gate 1, fix rounds, move up one model, or fall back to Claude. */
-export async function dispatch({ env = process.env, repo, task, brief }) {
+export async function dispatch({ env = process.env, repo, task, brief, mode }) {
   checkId(task?.id);
+  requireMode(mode, env);
+  if (mode === 'handoff') return handoff({ env, repo, task, brief });
   const root = repoRoot(repo);
   const ctx = await context(env);
   const saved = readJson(taskFile(env, root, task.id));
@@ -222,13 +312,30 @@ function loadTask(env, repo, id) {
 }
 
 /** Gate 2 follow-up: Claude's notes go to the implementer's conversation, then Gates 0 and 1 run again. */
-export async function fix({ env = process.env, repo, id, notes }) {
+export async function fix({ env = process.env, repo, id, notes, mode }) {
+  requireMode(mode, env);
   const saved = loadTask(env, repo, id);
+  if (mode === 'handoff') {
+    const file = briefFile(env, saved.repo, id);
+    const handoffNotes = [...(saved.handoffNotes ?? []), String(notes).trim()];
+    fs.writeFileSync(file, handoffPrompt(saved.brief, handoffNotes.map((n, i) => `### Round ${i + 1}\n\n${n}`).join('\n\n')));
+    saveState(env, { ...saved, mode: 'handoff', status: 'handoff', handoffNotes });
+    return handoffResult({ ...saved, notes: [] }, file);
+  }
   const ctx = await context(env);
   ctx.timeoutMs = (ctx.routing.timeoutMinutes?.[saved.task.size ?? 'M'] ?? 20) * 60_000;
-  const state = { ...saved, rounds: 0, notes: [], usage: [], reviews: [], attempts: saved.attempts ?? [], phase: 'fix' };
+  const state = { ...saved, mode, rounds: 0, notes: [], usage: [], reviews: [], attempts: saved.attempts ?? [], phase: 'fix' };
   ctx.runMarker = startRun(ctx.dir);
   const quotaBefore = await freshQuota(env, ctx.dir);
+  if (saved.mode === 'handoff') {
+    // The handoff model was only a suggestion, never checked against this account.
+    const pick = route(saved.task, { routing: ctx.routing, models: ctx.models, quota: quotaBefore });
+    if (!pick.model) {
+      state.notes.push('no Antigravity model is available for this fix within the quota reserves; finish it with a Claude subagent');
+      return finish(ctx, state, 'fallback', quotaBefore);
+    }
+    Object.assign(state, { model: pick.model, group: pick.group, conversationId: null });
+  }
   const prompt = state.conversationId
     ? fixPrompt('Claude reviewed your work and asks for these changes:', [notes])
     : `${implementerPrompt(state.brief, state.model)}\n\n${fixPrompt('Claude reviewed the work so far and asks for these changes:', [notes])}`;
@@ -249,6 +356,7 @@ export function accept({ env = process.env, repo, id, message }) {
   const commit = headOf(saved.worktree);
   removeWorktree({ repo: saved.repo, dir: saved.worktree, branch: saved.branch, keepBranch: true });
   fs.rmSync(taskFile(env, saved.repo, id), { force: true });
+  fs.rmSync(briefFile(env, saved.repo, id), { force: true });
   return { status: 'accepted', branch: saved.branch, commit };
 }
 
@@ -260,22 +368,35 @@ export function discard({ env = process.env, repo, id }) {
   const { dir, branch } = saved ? { dir: saved.worktree, branch: saved.branch } : taskPaths(env, root, id);
   removeWorktree({ repo: root, dir, branch });
   fs.rmSync(taskFile(env, root, id), { force: true });
+  fs.rmSync(briefFile(env, root, id), { force: true });
   return { status: 'discarded', id };
 }
 
-export async function preflight({ env = process.env } = {}) {
+export async function preflight({ env = process.env, mode } = {}) {
   const dir = stateDir(env);
   fs.mkdirSync(dir, { recursive: true });
-  const agy = resolveAgy({ env, config: loadConfig(env) });
   const problems = [];
-  if (!agy) problems.push('the Antigravity CLI was not found');
-  const quota = agy ? await freshQuota(env, dir) : null;
-  if (agy && !quota?.groups?.length) problems.push(`quota could not be read: ${quota?.lastError?.message ?? 'unknown error'}`);
-  const models = agy ? await currentModels({ agy, env, dir }) : [];
+  if (mode) {
+    const m = checkMode(mode, env);
+    if (!m.ok) problems.push(m.error);
+  }
+  const useAgy = mayRunAgy(mode, env);
+  const agy = useAgy ? resolveAgy({ env, config: loadConfig(env) }) : null;
+  if (useAgy && !agy) problems.push('the Antigravity CLI was not found');
+  const readQuota = agy && mode !== 'api';
+  const quota = readQuota ? await freshQuota(env, dir) : loadQuota(dir);
+  if (readQuota && !quota?.groups?.length && quota?.mode !== 'api-key') problems.push(`quota could not be read: ${quota?.lastError?.message ?? 'unknown error'}`);
+  const models = await modelsFor({ env, mode, dir, routing: loadRouting(env) });
   if (agy && !models.length) problems.push('the model list could not be read');
   const skillsShared = loadSyncState(env).shared === true;
   if (!skillsShared) problems.push("Claude's skills are not shared with Antigravity yet (run /qaid:setup)");
-  return { ok: !problems.length, agy: Boolean(agy), quota: quota?.groups ?? [], models: models.length, skillsShared, problems };
+  return { ok: !problems.length, mode: mode ?? null, agy: Boolean(agy), quota: quota?.groups ?? [], models: models.length, skillsShared, problems };
+}
+
+export async function routingInputs({ env = process.env, mode }) {
+  const dir = stateDir(env);
+  const routing = loadRouting(env);
+  return { routing, quota: loadQuota(dir), models: await modelsFor({ env, mode, dir, routing }) };
 }
 
 export function routeOnly({ env = process.env, task, quota, models }) {

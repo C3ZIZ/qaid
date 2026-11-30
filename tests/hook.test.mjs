@@ -50,7 +50,7 @@ test('the hook never fails the session, even when agy is signed out', (t) => {
 
 test('the hook reports a broken state folder instead of crashing', (t) => {
   const s = sandbox(); t.after(s.cleanup);
-  fs.mkdirSync(path.dirname(s.stateDir), { recursive: true });
+  fs.rmSync(s.stateDir, { recursive: true, force: true });
   fs.writeFileSync(s.stateDir, 'a file where the folder should be');
   const r = qaid(['hook', 'session-start'], { env: s.env });
   assert.equal(r.code, 0);

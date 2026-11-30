@@ -28,6 +28,10 @@ export function sandbox(extraEnv = {}) {
     ...extraEnv,
   };
   for (const [key, value] of Object.entries(env)) if (value === undefined) delete env[key];
+  // Most suites test the automatic agy checks, so a sandbox starts with them turned on.
+  const state = env.QAID_HOME ?? path.join(env.CLAUDE_CONFIG_DIR ?? path.join(home, '.claude'), 'qaid');
+  fs.mkdirSync(state, { recursive: true });
+  fs.writeFileSync(path.join(state, 'config.json'), JSON.stringify({ autoChecks: true }));
   return {
     home,
     env,

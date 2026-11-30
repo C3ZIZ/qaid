@@ -12,15 +12,16 @@ import { resolveAgy, installerCommand } from './locate.mjs';
 import { runCommand } from './proc.mjs';
 import { runSync, runUndo, formatSync } from './sync.mjs';
 import { guardDecision } from './guard.mjs';
-import { dispatch, fix, accept, discard, preflight, routeOnly } from './dispatch.mjs';
-import { currentModels } from './models.mjs';
+import { dispatch, fix, accept, discard, preflight, routeOnly, collect, routingInputs } from './dispatch.mjs';
 import { planTable, formatPlanTable } from './plan-table.mjs';
 import { readLedger, ledgerSummary } from './ledger.mjs';
-import { loadRouting } from './router.mjs';
+import { authKind, autoChecks, setAutoChecks, availableModes } from './access.mjs';
 
 const HELP = `qaid (قائد): lead Antigravity models from Claude Code
 
 Usage:
+  qaid access [--json]                Show the Antigravity sign-in and which run modes it allows
+  qaid access auto-checks on|off      Let Qaid run agy on its own for quota, models and the skill check
   qaid usage [--refresh] [--json]     Show Antigravity quota
   qaid refresh                        Read quota now and save it
   qaid statusline [install|uninstall] Print, install or remove the status line
@@ -29,11 +30,16 @@ Usage:
   qaid update-agy                     Update the Antigravity CLI
   qaid sync [--dry-run] [--json]      Share Claude's skills with Antigravity and clean up old copies
   qaid undo                           Reverse everything qaid sync changed
-  qaid preflight                      Check that tasks can be dispatched (JSON)
-  qaid route --task <file>            Show the model a task would get (JSON)
-  qaid plan-table --tasks <file>      Show the routing table for a list of tasks
-  qaid dispatch --task <file> --brief <file> [--repo <dir>]   Run a task on Antigravity (JSON)
-  qaid fix --id <id> --notes <file> [--repo <dir>]            Send Claude's review notes to the task (JSON)
+  Run modes (--mode), chosen by the user for each run:
+    api      Qaid runs Antigravity, only with a Gemini API key or a Google Cloud sign-in
+    handoff  Qaid prepares each task; the user runs it in Antigravity; Qaid checks the result
+    full     Qaid runs Antigravity under any sign-in, at the user's own risk
+  qaid preflight [--mode <m>]         Check that tasks can be dispatched (JSON)
+  qaid route --task <file> [--mode <m>]          Show the model a task would get (JSON)
+  qaid plan-table --tasks <file> [--mode <m>]    Show the routing table for a list of tasks
+  qaid dispatch --mode <m> --task <file> --brief <file> [--repo <dir>]   Run or hand off a task (JSON)
+  qaid collect --id <id> [--repo <dir>]                       Check a handed-off task after the user ran it (JSON)
+  qaid fix --mode <m> --id <id> --notes <file> [--repo <dir>] Send Claude's review notes to the task (JSON)
   qaid accept --id <id> --message <file> [--repo <dir>]       Squash the task into one commit (JSON)
   qaid discard --id <id> [--repo <dir>]                       Remove the task's worktree and branch (JSON)
   qaid hook session-start             Run by Claude Code when a session starts
@@ -42,11 +48,37 @@ Usage:
 export const out = (text) => process.stdout.write(`${text}\n`);
 export const err = (text) => process.stderr.write(`${text}\n`);
 
+const OFF_NOTE = 'Automatic checks are off, so Qaid did not run agy. To see your quota, type /usage in Antigravity yourself. The figures below are from the last reading, if any.\n';
+
 const ALIASES = { '--help': 'help', '-h': 'help', '--version': 'version' };
 
 export const COMMANDS = {
+  async access({ args, flags, env }) {
+    if (args[0] === 'auto-checks') {
+      if (!['on', 'off'].includes(args[1])) { err('Use: qaid access auto-checks on|off'); return 64; }
+      setAutoChecks(env, args[1] === 'on');
+      out(args[1] === 'on'
+        ? 'Automatic checks are on: Qaid runs agy on its own to read quota, the model list and the skills Antigravity loads.'
+        : 'Automatic checks are off: Qaid never runs agy on its own.');
+      return 0;
+    }
+    const info = { auth: authKind(env), autoChecks: autoChecks(env), modes: availableModes(env) };
+    if (flags.has('--json')) out(JSON.stringify(info));
+    else {
+      const sign = { 'api-key': 'a Gemini API key', cloud: 'a Google Cloud sign-in', account: 'a personal Google sign-in' }[info.auth];
+      out([
+        `Antigravity is connected with ${sign}.`,
+        `Run modes: ${info.modes.join(', ')}.`,
+        `Automatic checks: ${info.autoChecks ? 'on' : 'off'}.`,
+      ].join('\n'));
+    }
+    return 0;
+  },
+
   async usage({ flags, env }) {
-    const cache = flags.has('--refresh') ? await refreshQuota({ env }) : loadQuota(stateDir(env));
+    const refresh = flags.has('--refresh') && autoChecks(env);
+    const cache = refresh ? await refreshQuota({ env }) : loadQuota(stateDir(env));
+    if (flags.has('--refresh') && !refresh && !flags.has('--json')) out(OFF_NOTE);
     if (flags.has('--json')) out(JSON.stringify(cache, null, 2));
     else {
       const extra = ledgerSummary(readLedger(stateDir(env)));
@@ -56,6 +88,7 @@ export const COMMANDS = {
   },
 
   async refresh({ env }) {
+    if (!autoChecks(env)) return 0;
     await withRefreshLock(env, async () => {
       // Another refresh may have finished while this one waited to start.
       if (!shouldRefresh(loadQuota(stateDir(env)))) return;
@@ -130,8 +163,8 @@ export const COMMANDS = {
     return after ? 0 : 1;
   },
 
-  async preflight({ env }) {
-    const r = await preflight({ env });
+  async preflight({ argv, env }) {
+    const r = await preflight({ env, mode: option(argv, '--mode', null) });
     out(JSON.stringify(r, null, 2));
     return r.ok ? 0 : 1;
   },
@@ -140,17 +173,15 @@ export const COMMANDS = {
     const tasks = JSON.parse(fs.readFileSync(option(argv, '--tasks'), 'utf8'));
     if (!Array.isArray(tasks) || tasks.some((x) => typeof x?.id !== 'string')) throw new Error('the tasks file must hold an array of tasks, each with an id');
     const dir = stateDir(env);
-    const quota = loadQuota(dir);
-    const models = await currentModels({ agy: resolveAgy({ env, config: loadConfig(env) }), env, dir });
-    const table = planTable({ tasks, routing: loadRouting(env), models, quota, ledger: readLedger(dir) });
+    const { routing, quota, models } = await routingInputs({ env, mode: option(argv, '--mode', null) });
+    const table = planTable({ tasks, routing, models, quota, ledger: readLedger(dir) });
     out(flags.has('--json') ? JSON.stringify({ ...table, projected: Object.fromEntries(table.projected) }, null, 2) : formatPlanTable(table, quota));
     return 0;
   },
 
   async route({ argv, env }) {
     const task = JSON.parse(fs.readFileSync(option(argv, '--task'), 'utf8'));
-    const quota = loadQuota(stateDir(env));
-    const models = await currentModels({ agy: resolveAgy({ env, config: loadConfig(env) }), env, dir: stateDir(env) });
+    const { quota, models } = await routingInputs({ env, mode: option(argv, '--mode', null) });
     out(JSON.stringify(routeOnly({ env, task, quota, models }), null, 2));
     return 0;
   },
@@ -158,13 +189,19 @@ export const COMMANDS = {
   async dispatch({ argv, env }) {
     const task = JSON.parse(fs.readFileSync(option(argv, '--task'), 'utf8'));
     const brief = fs.readFileSync(option(argv, '--brief'), 'utf8');
-    const r = await dispatch({ env, repo: option(argv, '--repo', process.cwd()), task, brief });
+    const r = await dispatch({ env, repo: option(argv, '--repo', process.cwd()), task, brief, mode: option(argv, '--mode', null) });
     out(JSON.stringify(r, null, 2));
     return r.status === 'failed' ? 1 : 0;
   },
 
   async fix({ argv, env }) {
-    const r = await fix({ env, repo: option(argv, '--repo', process.cwd()), id: option(argv, '--id'), notes: fs.readFileSync(option(argv, '--notes'), 'utf8') });
+    const r = await fix({ env, repo: option(argv, '--repo', process.cwd()), id: option(argv, '--id'), notes: fs.readFileSync(option(argv, '--notes'), 'utf8'), mode: option(argv, '--mode', null) });
+    out(JSON.stringify(r, null, 2));
+    return 0;
+  },
+
+  async collect({ argv, env }) {
+    const r = await collect({ env, repo: option(argv, '--repo', process.cwd()), id: option(argv, '--id') });
     out(JSON.stringify(r, null, 2));
     return 0;
   },
@@ -214,7 +251,7 @@ export const COMMANDS = {
 };
 
 // Task commands always print one JSON object, because Claude reads it, even when they fail.
-for (const name of ['dispatch', 'fix', 'accept', 'discard']) {
+for (const name of ['dispatch', 'fix', 'collect', 'accept', 'discard']) {
   const run = COMMANDS[name];
   COMMANDS[name] = async (ctx) => {
     try { return await run(ctx); }
