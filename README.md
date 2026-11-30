@@ -4,6 +4,19 @@ Claude plans and reviews; Antigravity models implement.
 
 Qaid is a Claude Code plugin. It lets Claude Opus act as the leader of your Antigravity models: Hydrogen, Neon, Carbon and the rest. Claude writes the plan and reviews the work, and Antigravity does the implementation on its own quota.
 
+> [!WARNING]
+> **Read this before you install. Your Google account could be suspended.**
+>
+> Google's Antigravity terms (Section 6) and its FAQ do not allow a third-party coding agent such as Claude Code to drive the `agy` CLI while you are signed in with a personal Google account (Free, Pro or Ultra plans). Google's FAQ says headless `agy -p` is meant for your own scripts and CI, and that wrapping it inside third-party agents is not supported on consumer plans. Accounts have been suspended for this, and the suspension can also cut off Gemini CLI.
+>
+> Qaid does exactly that kind of wrapping: it reads quota and dispatches tasks through `agy` from Claude Code. So:
+>
+> - **Do not use Qaid with a personal Google login.** Use it only with a Gemini API key from Google AI Studio or a Gemini Enterprise login, which Google recommends for third-party agents, or keep it to experiments on an account you can afford to lose.
+> - With an API key, the quota display does not work (`agy` exposes quota only to signed-in accounts), but dispatch does, and costs are billed to your API key.
+> - To stop using it: run `/qaid:undo`, then `/plugin uninstall qaid@qaid`.
+>
+> Sources: [Antigravity Terms](https://antigravity.google/terms), [Antigravity FAQ](https://antigravity.google/docs/faq). Qaid is an independent project, not made or endorsed by Google or Anthropic. You use it at your own risk.
+
 ## Status
 
 | Phase | What it adds | Status |
@@ -52,7 +65,7 @@ Each release is a GitHub Release named after its time in Riyadh, for example `26
 
 ## Privacy
 
-Qaid sends nothing anywhere. It runs your local `agy` to read quota and keeps its files in `~/.claude/qaid/`.
+Qaid sends nothing anywhere itself. It runs your local `agy`, which talks to Google under your Antigravity sign-in or API key (see the warning above), and keeps its files in `~/.claude/qaid/`.
 
 ## License
 
