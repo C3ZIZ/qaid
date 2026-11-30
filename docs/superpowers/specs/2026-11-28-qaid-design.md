@@ -320,6 +320,16 @@ All four places read the same cached snapshot.
 - Antigravity runs get deny rules for `~/.claude/**`, `.env*` files and SSH keys.
 - Every change to the user's files (`skills.json`, disabled plugins, the status line in `settings.json`) is backed up and reversible with `qaid undo`.
 
+### Run modes and Google's terms (added 2026-11-30)
+
+Google's Antigravity terms (Section 6) and FAQ do not allow a third-party agent such as Claude Code to drive `agy` under a personal Google sign-in. So Qaid never runs `agy` without a choice the user made:
+
+- **Run modes.** The `antigravity-driven-development` skill asks the user at the start of every run, and `dispatch`, `fix`, `preflight` and `plan-table` take `--mode`:
+  - `api`: Qaid runs `agy`, but only when it is connected with a Gemini API key (`modelProvider: "gemini"` in `~/.gemini/antigravity-cli/settings.json` plus `GEMINI_API_KEY`) or a Google Cloud sign-in (`AGY_ADC_AUTH=true`). `lib/access.mjs` reads these without running `agy`.
+  - `handoff`: `dispatch` makes the worktree and writes the brief next to it, and the user runs Antigravity. `qaid collect` then runs Gate 0, and Claude reviews. There is no Gate 1. Qaid never runs `agy` in this mode.
+  - `full`: the earlier behaviour, under any sign-in, at the user's own risk.
+- **Automatic checks** (quota at session start and in the status line, the model list, and the skill check after sync) run `agy` without a run mode. They are off unless the user turns them on with `qaid access auto-checks on`, which `/qaid:setup` asks about.
+
 ## 12. Releases, repository conventions and testing
 
 ### Git conventions

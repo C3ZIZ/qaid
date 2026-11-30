@@ -7,6 +7,7 @@ import { loadQuota, ageMs } from './quota.mjs';
 import { statusSegment } from './format.mjs';
 import { runShell } from './proc.mjs';
 import { launcherCommand, installLauncher } from './launcher.mjs';
+import { autoChecks } from './access.mjs';
 
 const REFRESH_AFTER_MS = 5 * 60_000;
 const RETRY_AFTER_MS = 60_000;
@@ -41,9 +42,10 @@ const statePath = (dir) => path.join(dir, 'statusline-state.json');
 
 export async function renderStatusline({ env = process.env, stdinText = '', now = Date.now() } = {}) {
   const dir = stateDir(env);
+  const auto = autoChecks(env);
   const cache = loadQuota(dir);
-  if (shouldRefresh(cache, now) && !refreshRunning(dir, now)) startBackgroundRefresh(env);
-  const ours = statusSegment(cache, now, { color: true });
+  if (auto && shouldRefresh(cache, now) && !refreshRunning(dir, now)) startBackgroundRefresh(env);
+  const ours = auto ? statusSegment(cache, now, { color: true }) : 'AG checks off';
   const original = readJson(statePath(dir))?.original;
   if (!original?.command || isQaidStatusline(original.command, env)) return ours;
   const r = await runShell(original.command, { input: stdinText, timeoutMs: 1500, env });

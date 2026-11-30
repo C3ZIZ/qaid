@@ -4,18 +4,16 @@ Claude plans and reviews; Antigravity models implement.
 
 Qaid is a Claude Code plugin. It lets Claude Opus act as the leader of your Antigravity models: Hydrogen, Neon, Carbon and the rest. Claude writes the plan and reviews the work, and Antigravity does the implementation on its own quota.
 
-> [!WARNING]
-> **Read this before you install. Your Google account could be suspended.**
+> [!IMPORTANT]
+> **Google's terms and the three run modes.** Google's Antigravity terms (Section 6) and [FAQ](https://antigravity.google/docs/faq) do not allow a third-party agent such as Claude Code to drive the `agy` CLI under a personal Google sign-in (Free, Pro or Ultra). Read the [terms](https://antigravity.google/terms) yourself before you use Qaid. Qaid asks you to pick one mode at the start of every run:
 >
-> Google's Antigravity terms (Section 6) and its FAQ do not allow a third-party coding agent such as Claude Code to drive the `agy` CLI while you are signed in with a personal Google account (Free, Pro or Ultra plans). Google's FAQ says headless `agy -p` is meant for your own scripts and CI, and that wrapping it inside third-party agents is not supported on consumer plans. Accounts have been suspended for this, and the suspension can also cut off Gemini CLI.
+> | Mode | Who runs Antigravity | Within Google's terms |
+> | --- | --- | --- |
+> | **api** (recommended) | Qaid, with a [Gemini API key](https://antigravity.google/docs/install/) or a Google Cloud sign-in | Yes |
+> | **handoff** | You, in Antigravity. Claude prepares each task, then checks and reviews your result | Yes |
+> | **full** | Qaid, under your personal sign-in | No. At your own risk |
 >
-> Qaid does exactly that kind of wrapping: it reads quota and dispatches tasks through `agy` from Claude Code. So:
->
-> - **Do not use Qaid with a personal Google login.** Use it only with a Gemini API key from Google AI Studio or a Gemini Enterprise login, which Google recommends for third-party agents, or keep it to experiments on an account you can afford to lose.
-> - With an API key, the quota display does not work (`agy` exposes quota only to signed-in accounts), but dispatch does, and costs are billed to your API key.
-> - To stop using it: run `/qaid:undo`, then `/plugin uninstall qaid@qaid`.
->
-> Sources: [Antigravity Terms](https://antigravity.google/terms), [Antigravity FAQ](https://antigravity.google/docs/faq). Qaid is an independent project, not made or endorsed by Google or Anthropic. You use it at your own risk.
+> Qaid also never runs `agy` on its own (quota in the status line, the skill check) unless you turn that on in `/qaid:setup`. Qaid is an independent project, not made or endorsed by Google or Anthropic.
 
 ## Status
 
@@ -31,7 +29,9 @@ Details are in [the roadmap](docs/superpowers/plans/2026-11-28-qaid-roadmap.md).
 
 ## What works today
 
-- **Quota at a glance**: the five-hour and weekly limits for each Antigravity model group, shown in the status line, when a session starts, and in `/qaid:usage`. Reading it costs no tokens.
+- **Run modes**: `api`, `handoff` or `full`, asked at every run (see the box above). `qaid access` shows which ones your sign-in allows. To use `api`, set `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json` and export `GEMINI_API_KEY`.
+
+- **Quota at a glance** (when you turn automatic checks on): the five-hour and weekly limits for each Antigravity model group, shown in the status line, when a session starts, and in `/qaid:usage`. Reading it costs no tokens. With a Gemini API key there is no account quota; `/qaid:usage` shows tokens per task instead.
 - **Skill sharing**: Antigravity reads every skill you install in Claude Code, from Claude's own folders, with no copies. `/qaid:setup` turns it on, after asking, backs up the old copies Antigravity made and turns them off, then checks what Antigravity sees. `/qaid:undo` reverses it. New and updated Claude plugins are picked up at the start of every session.
 - **Claude leads, Antigravity implements:** ask Claude to execute a plan. The `antigravity-driven-development` skill:
   - writes a task file and brief for each task;
@@ -42,8 +42,9 @@ Details are in [the roadmap](docs/superpowers/plans/2026-11-28-qaid-roadmap.md).
 
   `/qaid:usage` also shows recent tasks, the typical cost per model and first-pass review rates.
 - **Task dispatch** (used by Claude through the skill):
-  - `qaid dispatch --task task.json --brief brief.md` picks the model for the task's size and risk, keeps within your quota reserves, and runs it in its own git worktree under `~/.qaid/worktrees`.
+  - `qaid dispatch --mode <mode> --task task.json --brief brief.md` picks the model for the task's size and risk, keeps within your quota reserves, and runs it in its own git worktree under `~/.qaid/worktrees`.
   - It runs your project's checks, then an Antigravity review, and allows up to two fix rounds. It moves to another model when quota runs out, and tells Claude to use its own subagent when nothing is left.
+  - In handoff mode it prepares the worktree and the brief instead, and `qaid collect` checks your result once Antigravity is done.
   - `qaid fix`, `qaid accept` and `qaid discard` finish a task after Claude's review. `accept` leaves one clean commit on the branch `qaid/<task>`.
   - While a task runs, a guard stops Antigravity from writing into `~/.claude` or `~/.agents`.
 - **A setup check**: `/qaid:doctor` finds Antigravity as a CLI, desktop app or editor extension, and installs or updates the CLI when you agree.
