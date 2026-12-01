@@ -11,7 +11,7 @@
       "name": "qaid",
       "source": "./plugins/qaid",
       "description": "Lead Antigravity models from Claude Code: quota-aware dispatch, shared skills, and Claude review.",
-      "version": "26.11.302226"
+      "version": "26.12.11310"
     }
   ]
 }
