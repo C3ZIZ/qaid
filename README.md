@@ -4,16 +4,16 @@ Claude plans and reviews; Antigravity models implement.
 
 Qaid is a Claude Code plugin. It lets Claude Opus act as the leader of your Antigravity models: Hydrogen, Neon, Carbon and the rest. Claude writes the plan and reviews the work, and Antigravity does the implementation on its own quota.
 
-> [!IMPORTANT]
-> **Google's terms and the three run modes.** Google's Antigravity terms (Section 6) and [FAQ](https://antigravity.google/docs/faq) do not allow a third-party agent such as Claude Code to drive the `agy` CLI under a personal Google sign-in (Free, Pro or Ultra). Read the [terms](https://antigravity.google/terms) yourself before you use Qaid. Qaid asks you to pick one mode at the start of every run:
+> [!NOTE]
+> **Before you start: pick a run mode.** Take a quick look at [Google's Antigravity terms](https://antigravity.google/terms) and [FAQ](https://antigravity.google/docs/faq). Qaid asks which mode to use at the start of every run:
 >
-> | Mode | Who runs Antigravity | Within Google's terms |
+> | Mode | Who runs Antigravity | Good to know |
 > | --- | --- | --- |
-> | **api** (recommended) | Qaid, with a [Gemini API key](https://antigravity.google/docs/install/) or a Google Cloud sign-in | Yes |
-> | **handoff** | You, in Antigravity. Claude prepares each task, then checks and reviews your result | Yes |
-> | **full** | Qaid, under your personal sign-in | No. At your own risk |
+> | **api** (recommended) | Qaid, with a [Gemini API key](https://antigravity.google/docs/install/) or a Google Cloud sign-in | The mode Google suggests for third-party tools |
+> | **handoff** | You, in Antigravity; Claude prepares each task and reviews your result | Fully within the terms |
+> | **full** | Qaid, under your personal Google sign-in | Everything works, quota display included. Google's terms don't permit third-party tools like this on personal plans, so it's at your own risk |
 >
-> Qaid also never runs `agy` on its own (quota in the status line, the skill check) unless you turn that on in `/qaid:setup`. Qaid is an independent project, not made or endorsed by Google or Anthropic.
+> Qaid never runs `agy` on its own (quota in the status line, the skill check) unless you turn that on in `/qaid:setup`. Changed your mind later? Run `/qaid:undo`, then `/plugin uninstall qaid@qaid`. Qaid is an independent project, not made or endorsed by Google or Anthropic.
 
 ## Status
 
@@ -66,7 +66,7 @@ Each release is a GitHub Release named after its time in Riyadh, for example `26
 
 ## Privacy
 
-Qaid sends nothing anywhere itself. It runs your local `agy`, which talks to Google under your Antigravity sign-in or API key (see the warning above), and keeps its files in `~/.claude/qaid/`.
+Qaid sends nothing anywhere itself. It runs your local `agy`, which talks to Google under your Antigravity sign-in or API key (see the sign-in modes above), and keeps its files in `~/.claude/qaid/`.
 
 ## License
 

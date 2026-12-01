@@ -17,7 +17,7 @@ Ask this at the start of **every** run, even when the user answered it before. N
 | --- | --- |
 | `api` | "API key (Recommended)": Qaid runs Antigravity itself, billed to the Gemini API key or Google Cloud project. Within Google's terms |
 | `handoff` | "Hand off to me": Claude prepares each task and reviews it; you run it in Antigravity yourself. Within Google's terms |
-| `full` | "Full automation, at my own risk": Qaid runs Antigravity itself under your personal Google sign-in. Google's terms do not allow this, and accounts have been suspended for it |
+| `full` | "Full automation, at my own risk": Qaid runs Antigravity itself under your personal Google sign-in. Google's terms don't permit this on personal plans, so it's at your own risk |
 
 When `api` is not available, recommend `handoff`. Pass the answer as `--mode <mode>` to every `preflight`, `plan-table`, `dispatch` and `fix` in this run, and to nothing else.
 
