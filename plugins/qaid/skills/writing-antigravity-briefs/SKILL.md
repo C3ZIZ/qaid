@@ -16,7 +16,7 @@ The brief is the agent's whole world. It has not seen this conversation and cann
 7. **Out of scope.** What not to touch or change.
 8. **When unsure.** Choose the option that changes existing behaviour least, and list it as a concern.
 
-End the brief after section 8. Qaid appends its working rules and the required structured report (status, summary, files_changed, tests_run, concerns).
+End the brief after section 8. Qaid appends its working rules and the required structured report (status, summary, files_changed, tests_run, concerns). In handoff mode it appends only the working rules: the user runs Antigravity, and `qaid collect` returns no report.
 
 Never put secret values in a brief or in fix notes: no keys, tokens or `.env` contents. Name the variable instead, for example "uses `API_TOKEN` from the environment".
 

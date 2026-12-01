@@ -27,7 +27,9 @@ function setup(extra = {}) {
   return { s, repo, files, prompts };
 }
 
+/** Dispatch and fix run in full mode unless a test names another. */
 const run = (s, args) => {
+  if (['dispatch', 'fix'].includes(args[0]) && !args.includes('--mode')) args = [...args, '--mode', 'full'];
   const r = qaid(args, { env: s.env });
   let json = null;
   try { json = JSON.parse(r.stdout); } catch { /* shown in the assertion */ }

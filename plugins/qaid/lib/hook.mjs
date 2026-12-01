@@ -5,6 +5,7 @@ import { installLauncher } from './launcher.mjs';
 import { sessionNotice } from './format.mjs';
 import { syncEntries } from './sync.mjs';
 import { loadRouting, retiringSoon } from './router.mjs';
+import { autoChecks } from './access.mjs';
 
 const REUSE_MS = 2 * 60_000;
 
@@ -15,15 +16,18 @@ export async function sessionStart({ env = process.env, now = Date.now } = {}) {
     installLauncher(dir, pluginRoot());
     // Follow plugin updates to their new folders. Problems here are reported by /qaid:doctor.
     try { syncEntries({ env }); } catch { /* left for doctor */ }
+    const auto = autoChecks(env);
     let cache = loadQuota(dir);
     const lastAttempt = Date.parse(cache?.lastAttemptAt ?? '');
     const triedRecently = Number.isFinite(lastAttempt) && now() - lastAttempt < RETRY_MS;
     // Skip agy after a recent attempt, so an offline agy does not delay every session start.
-    if (ageMs(cache, now()) > REUSE_MS && !triedRecently) {
+    if (auto && ageMs(cache, now()) > REUSE_MS && !triedRecently) {
       cache = (await withRefreshLock(env, () => refreshQuota({ env, timeoutMs: 10_000 }))) ?? cache;
     }
     const soon = retiringSoon(loadRouting(env), now());
-    const notice = sessionNotice(cache, now()).line;
+    const notice = auto
+      ? sessionNotice(cache, now()).line
+      : 'Automatic Antigravity checks are off: Qaid does not run agy on its own, and each plan run asks how to use Antigravity.';
     const line = soon.length ? `${notice} · Retiring soon: ${soon.map((r) => `${r.id} ${r.past ? 'retired' : 'retires'} on ${r.date}`).join(', ')}` : notice;
     return {
       systemMessage: line,

@@ -8,6 +8,7 @@ import { readJson } from './state.mjs';
 import { isQaidStatusline } from './statusline.mjs';
 import { collectSources } from './sources.mjs';
 import { desiredEntries, skillsJsonPath, loadSyncState } from './agy-config.mjs';
+import { authKind, autoChecks, availableModes } from './access.mjs';
 
 export function findApp({ env = process.env, platform = process.platform, exists = fs.existsSync } = {}) {
   const home = homeDir(env);
@@ -57,12 +58,21 @@ export async function runDoctor({ env = process.env } = {}) {
     const current = Boolean(version) && compareVersions(version, MIN_AGY_VERSION) >= 0;
     add({ id: 'agy-version', ok: current, blocking: true, detail: `agy version ${version ?? 'unknown'} (needs ${MIN_AGY_VERSION} or newer)`, fix: current ? null : 'update-agy' });
 
-    const usage = await readUsage(agy, { timeoutMs: 30_000, cwd: writable ? dir : undefined, env });
-    if (writable) recordQuota(dir, usage);
-    if (usage.status === 'ok') add({ id: 'quota', ok: true, blocking: false, detail: 'Signed in; quota readable' });
+    const usage = autoChecks(env) ? await readUsage(agy, { timeoutMs: 30_000, cwd: writable ? dir : undefined, env }) : null;
+    if (usage && writable) recordQuota(dir, usage);
+    if (!usage) add({ id: 'quota', ok: true, blocking: false, detail: 'Quota: not read, because automatic checks are off. Type /usage in Antigravity to see it' });
+    else if (usage.status === 'ok') add({ id: 'quota', ok: true, blocking: false, detail: 'Signed in; quota readable' });
     else if (usage.status === 'api-key') add({ id: 'quota', ok: true, blocking: false, detail: 'Connected with a Gemini API key: there is no account quota, so usage tracking shows tokens only' });
     else add({ id: 'quota', ok: false, blocking: true, detail: `Quota could not be read: ${usage.error}`, fix: 'sign-in' });
   }
+
+  const auth = authKind(env);
+  const sign = { 'api-key': 'a Gemini API key', cloud: 'a Google Cloud sign-in', account: 'a personal Google sign-in' }[auth];
+  add({
+    id: 'access', ok: true, blocking: false,
+    detail: `Sign-in: ${sign}; run modes ${availableModes(env).join(', ')}. Automatic checks: ${autoChecks(env) ? 'on' : 'off'}`,
+    fix: auth === 'account' ? "Google's terms do not allow Claude Code to drive agy under a personal sign-in. Use handoff mode, or connect a Gemini API key for api mode" : null,
+  });
 
   const app = findApp({ env });
   add({ id: 'app', ok: true, blocking: false, detail: app ? `Antigravity App: ${app}` : 'Antigravity App: not installed (optional)' });

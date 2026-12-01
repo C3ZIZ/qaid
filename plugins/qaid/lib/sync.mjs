@@ -7,6 +7,7 @@ import { collectSources, claudeSkillIndex, skillNames } from './sources.mjs';
 import { desiredEntries, writeSkillsConfig, removeOwnedEntries, loadSyncState, saveSyncState, geminiDir } from './agy-config.mjs';
 import { findDuplicates, applyDuplicates, undoActions, listAgyPlugins, hasWork } from './duplicates.mjs';
 import { listAgySkills, checkSkills } from './verify-skills.mjs';
+import { autoChecks } from './access.mjs';
 import { ensureLinks, removeLinks } from './links.mjs';
 import { removeGuard } from './guard.mjs';
 
@@ -49,7 +50,8 @@ export async function runSync({ env = process.env, dryRun = false, verify = true
       saveSyncState(env, { ...state, runs: state.runs.filter((r) => r.at !== run.at) });
     }
   }
-  if (verify && agy) {
+  if (verify && agy && !autoChecks(env)) report.verification = { skipped: true };
+  else if (verify && agy) {
     try { report.verification = checkSkills(index, await listAgySkills(agy, { env, cwd: dir }), clashes); }
     catch (e) { report.verification = { ok: false, error: e.message }; }
   }
@@ -123,7 +125,8 @@ export function formatSync(r) {
   for (const x of d.differ) lines.push(`! ${x.path} differs from the Claude skill of the same name; another tool manages it, so it was left alone`);
   if (!r.agyFound) lines.push('! The Antigravity CLI was not found, so imported copies could not be checked. Run /qaid:doctor.');
   const v = r.verification;
-  if (v?.error) lines.push(`! Could not check what Antigravity sees: ${v.error}`);
+  if (v?.skipped) lines.push('Automatic checks are off, so Qaid did not ask Antigravity which skills it loads. To check, type /skills in Antigravity.');
+  else if (v?.error) lines.push(`! Could not check what Antigravity sees: ${v.error}`);
   else if (v?.ok) lines.push(`✓ Antigravity sees all ${v.total} Claude skills, read from Claude's folders`);
   else if (v) lines.push(`✗ Antigravity is missing ${v.missing.length} and reads ${v.elsewhere.length} from other copies: ${[...v.missing, ...v.elsewhere.map((e) => e.name)].slice(0, 12).join(', ')}`);
   if (!r.dryRun) lines.push('Undo everything with: qaid undo');
