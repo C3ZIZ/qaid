@@ -71,7 +71,7 @@ export async function runDoctor({ env = process.env } = {}) {
   add({
     id: 'access', ok: true, blocking: false,
     detail: `Sign-in: ${sign}; run modes ${availableModes(env).join(', ')}. Automatic checks: ${autoChecks(env) ? 'on' : 'off'}`,
-    fix: auth === 'account' ? "Google's terms do not allow Claude Code to drive agy under a personal sign-in. Use handoff mode, or connect a Gemini API key for api mode" : null,
+    fix: auth === 'account' ? "Under a personal sign-in, full mode is at your own risk: Google's terms don't permit third-party tools like this on personal plans. Connect a Gemini API key for api mode, or use handoff mode" : null,
   });
 
   const app = findApp({ env });
